@@ -1,0 +1,70 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Build",
+      "type": "shell",
+      "command": "cube cmake --build --preset Release",
+      "options": {
+        "cwd": "${workspaceFolder}",
+        "env": {
+          "PATH": "${env:HOME}/.local/bin:/home/linuxbrew/.linuxbrew/bin:${env:PATH}"
+        }
+      },
+      "problemMatcher": [
+        "$gcc"
+      ],
+      "presentation": {
+        "reveal": "always",
+        "panel": "shared",
+        "clear": true
+      }
+    },
+    {
+      "label": "Flash",
+      "type": "shell",
+      "command": "cube programmer -c port=SWD mode=UR -w build/Release/RoboLink.elf -v -rst",
+      "options": {
+        "cwd": "${workspaceFolder}",
+        "env": {
+          "PATH": "${env:HOME}/.local/bin:/home/linuxbrew/.linuxbrew/bin:${env:PATH}"
+        }
+      },
+      "problemMatcher": [],
+      "presentation": {
+        "reveal": "always",
+        "panel": "shared"
+      }
+    },
+    {
+      "label": "Monitor",
+      "type": "shell",
+      "command": "dev=$(ls /dev/ttyACM* /dev/ttyUSB* 2>/dev/null | head -1); [ -n \"$dev\" ] || { echo 'no serial device found, is the board connected?'; exit 1; }; exec tio \"$dev\" -b 115200",
+      "options": {
+        "cwd": "${workspaceFolder}",
+        "env": {
+          "PATH": "${env:HOME}/.local/bin:/home/linuxbrew/.linuxbrew/bin:${env:PATH}"
+        }
+      },
+      "problemMatcher": [],
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated",
+        "focus": true
+      }
+    },
+    {
+      "label": "Build, Flash and Monitor",
+      "dependsOn": [
+        "Build",
+        "Flash",
+        "Monitor"
+      ],
+      "dependsOrder": "sequence",
+      "group": {
+        "kind": "build",
+        "isDefault": true
+      }
+    }
+  ]
+}
