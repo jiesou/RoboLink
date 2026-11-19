@@ -46,13 +46,24 @@ void ws2812_init(void)
     ws2812_refresh();
 }
 
-void ws2812_set(uint8_t index, uint8_t rgb[3])
+void ws2812_set(uint8_t group, uint8_t index, uint8_t rgb[3])
 {
-    if (index >= WS2812_COUNT)
-        return;
+    uint8_t pixel;
 
-    pixels[index][0] = rgb[0];
-    pixels[index][1] = rgb[1];
-    pixels[index][2] = rgb[2];
+    if (group == WS2812_GROUP_IN) {
+        if (index >= WS2812_IN_COUNT)
+            return;
+        pixel = 4 - index;
+    } else if (group == WS2812_GROUP_OUT) {
+        if (index >= WS2812_OUT_COUNT)
+            return;
+        pixel = WS2812_IN_COUNT + index;
+    } else {
+        return;
+    }
+
+    pixels[pixel][0] = rgb[0];
+    pixels[pixel][1] = rgb[1];
+    pixels[pixel][2] = rgb[2];
     ws2812_refresh();
 }
