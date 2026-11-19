@@ -78,3 +78,7 @@ Agent通过命令来和板子进行交互，实现Agent in the Loop闭环全自�
 ## 构建与烧录
 
 遵循 `.vscode/tasks.json` 为唯一真相
+
+## 硬件设计
+
+可以用 `lceda-pro` CLI 来检查硬件设计
