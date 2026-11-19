@@ -23,7 +23,7 @@
     {
       "label": "Flash",
       "type": "shell",
-      "command": "cube programmer -c port=SWD mode=UR -w build/Release/RoboLink.elf -v -rst",
+      "command": "openocd -f interface/cmsis-dap.cfg -f target/stm32f1x.cfg -c \"program build/Release/RoboLink.elf verify reset exit\"",
       "options": {
         "cwd": "${workspaceFolder}",
         "env": {
@@ -39,7 +39,7 @@
     {
       "label": "Monitor",
       "type": "shell",
-      "command": "dev=$(ls /dev/ttyACM* /dev/ttyUSB* 2>/dev/null | head -1); [ -n \"$dev\" ] || { echo 'no serial device found, is the board connected?'; exit 1; }; exec tio \"$dev\" -b 115200",
+      "command": "dev=$(ls /dev/serial/by-id/usb-RoboLink_* 2>/dev/null | head -1); [ -n \"$dev\" ] || { echo 'RoboLink CDC not found, is the board connected?'; exit 1; }; exec tio \"$dev\" -b 115200",
       "options": {
         "cwd": "${workspaceFolder}",
         "env": {
