@@ -59,13 +59,24 @@ Agent通过命令来和板子进行交互，实现Agent in the Loop闭环全自�
 - 电源输入：单USB-C口提供一切供电，也可接线端子外挂宽压 5V~36V DC 供电
 - 默认无以太网；如需以太网，主控改用 CH32V307，详见 [.agents/notes/research/以太网方案.md](.agents/notes/research/以太网方案.md)
 - 输入：X0~X3 四路数字输入（光耦隔离，共用 S/S 极性端）；X4 一路 0~36V 电压采样（200k/10k 分压 + TVS 钳位，进 PA0 的 ADC）
-- 板载人机：3 颗级联 WS2812（PB8）、有源蜂鸣器（PB1）、PC13 状态灯
+- 板载人机：多颗级联 WS2812（PB8）、有源蜂鸣器（PB1）、PC13 状态灯
 - 原则： **一切皆Channel**
   - CH0~CH2：机械继电器无源干触点（COMx - Yx），对外伴生 USB Type-A 口与 KF128 端子
   - CH3：MOSFET 低边开关，只出端子 Y3，用于对目标板上下电，不伴生 USB 口
   - USB 侧：VBUS 接通道继电器输出节点，与端子 Yx 同节点同通断，GND 永久共地
   - 每通道一颗 INA226（25mΩ 采样）测流测压，共用一条 I2C 与一根 ALERT
   - 通道档位由 H1~H9 跳线把板载 +5V/VIN/0V 选通到 COMx，端子排布详见 [.agents/notes/decisions/通道与端子.md](.agents/notes/decisions/通道与端子.md)
+
+## 做了的
+
+### 硬件设计
+
+可以用 `lceda-pro` CLI 来检查硬件设计
+
+### CMake + CubeMX 固件
+
+主要逻辑： `Core/Src/app_main`
+硬件层： `Core/Src/hal`
 
 ## 路线图
 
@@ -77,8 +88,5 @@ Agent通过命令来和板子进行交互，实现Agent in the Loop闭环全自�
 
 ## 构建与烧录
 
-遵循 `.vscode/tasks.json` 为唯一真相
+开发工具链参见 `.vscode/*` 为唯一真相
 
-## 硬件设计
-
-可以用 `lceda-pro` CLI 来检查硬件设计
