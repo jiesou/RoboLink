@@ -94,7 +94,9 @@ uint8_t UserRxBufferFS[APP_RX_DATA_SIZE];
 uint8_t UserTxBufferFS[APP_TX_DATA_SIZE];
 
 /* USER CODE BEGIN PRIVATE_VARIABLES */
-
+static uint8_t dtr_state;
+static uint8_t dtr_toggles;
+static uint32_t dtr_tick;
 /* USER CODE END PRIVATE_VARIABLES */
 
 /**
@@ -226,7 +228,17 @@ static int8_t CDC_Control_FS(uint8_t cmd, uint8_t* pbuf, uint16_t length)
     break;
 
     case CDC_SET_CONTROL_LINE_STATE:
-
+      /* 1 秒内 DTR 翻满 4 次直接复位进 DFU */
+      {
+        uint8_t dtr = pbuf[2] & 1;
+        if (dtr != dtr_state) {
+          uint32_t now = HAL_GetTick();
+          if (now - dtr_tick > 1000) dtr_toggles = 0;
+          dtr_tick = now;
+          dtr_state = dtr;
+          if (++dtr_toggles >= 4) NVIC_SystemReset();
+        }
+      }
     break;
 
     case CDC_SEND_BREAK:

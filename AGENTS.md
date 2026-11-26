@@ -54,7 +54,7 @@ Agent通过命令来和板子进行交互，实现Agent in the Loop闭环全自�
 - 宽电压与电源拓扑：全板非隔离、全部共地。USB-C VBUS 与 VIN（5~36V 经非隔离 Buck）汇集为 +5V（供 CH334R、继电器线圈与 1117 出 +3V3 给 STM32F103 主控）；通道电压由板载跳线或外部电源在端子侧选通，继电器控制通断，经 25mΩ 采样由 INA226 测流，详见 [.agents/notes/decisions/电源拓扑.md](.agents/notes/decisions/电源拓扑.md)
 - USB扩展（CH334R，可接摄像头，也可外接下载器）
   - 4个USB口：3 路对外输出 3 Channel，第 4 路内接 STM32F103 主控
-- 核心主控：STM32F103C8T6（32K Flash / 10K RAM，低密度），12MHz 晶振，引脚分配以 `RoboLink.ioc` 为准
+- 核心主控：STM32F103C8T6，12MHz 晶振，引脚分配以 `RoboLink.ioc` 为准
   - 板上引出 SWD 与 UART+NRST 两组排针，接在 CH334R 的 USB 口后面；主控 boot loop 时，Agent 能外接下载器物理复位并重烧
 - 电源输入：单USB-C口提供一切供电，也可接线端子外挂宽压 5V~36V DC 供电
 - 默认无以太网；如需以太网，主控改用 CH32V307，详见 [.agents/notes/research/以太网方案.md](.agents/notes/research/以太网方案.md)
@@ -78,12 +78,14 @@ Agent通过命令来和板子进行交互，实现Agent in the Loop闭环全自�
 主要逻辑： `Core/Src/app_main`
 硬件层： `Core/Src/hal`
 
+USB：板载 USB 口跑 CDC 虚拟串口，同一口可触发 DFU 烧录
+
 ## 路线图
 
 > 实现后挪到上方，然后从这里删除，不留
 
 - **硬件** 初版
-- **软件** 串口命令+Agent直接烧录板载核心单片机
+- **软件** 串口命令+Agent直接USB烧录板载核心单片机
 - **3D外壳**
 
 ## 构建与烧录
