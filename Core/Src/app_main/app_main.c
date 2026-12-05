@@ -60,6 +60,25 @@ static void print_sample(const ina226_sample_t *sample)
     }
 }
 
+static void handle_commands(void)
+{
+    static char line[32];
+    static uint8_t length;
+    int c;
+
+    while ((c = usb_getc()) >= 0) {
+        if (c == '\r' || c == '\n') {
+            line[length] = 0;
+            if (strcmp(line, "hello") == 0) {
+                send("Hello World\r\n");
+            }
+            length = 0;
+        } else if (length < sizeof(line) - 1) {
+            line[length++] = (char)c;
+        }
+    }
+}
+
 void app_main(void)
 {
     ws2812_init();
@@ -68,6 +87,7 @@ void app_main(void)
     uint32_t last_measurement = in_start;
     uint8_t last_in_phase = 255;
     uint8_t last_out_phase = 255;
+    uint8_t hello_sent = 0;
     uint8_t count = ina226_init();
     char line[64];
     int length = snprintf(line, sizeof(line), "INA226 scan count=%u\r\n", count);
@@ -75,6 +95,11 @@ void app_main(void)
         send(line);
     }
     while (1) {
+        handle_commands();
+        if (!hello_sent && hUsbDeviceFS.dev_state == USBD_STATE_CONFIGURED) {
+            send("Hello World\r\n");
+            hello_sent = 1;
+        }
         uint32_t now = HAL_GetTick();
         uint8_t in_phase = (uint8_t)((now - in_start) / 10000);
         uint8_t out_phase = (uint8_t)((now - out_start) / 10000);
