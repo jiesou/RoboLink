@@ -1,2 +1,6 @@
 .agents/tmp/
+.agents/notes/research/datasheet*
 build/
+*.bak
+*.sc.lock
+.~*

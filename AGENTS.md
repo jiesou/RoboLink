@@ -2,7 +2,7 @@
 
 > AGENTS.md 只定义项目当下状态，即 **做什么**，不放细节实现和过程性研究
 > 细节实现和过程性研究，规划参考当前存储库的 `./.agents/notes/AGENTS.md`
-> 芯片数据手册归纳当前存储库的 `./.agents/notes/research` 可持续参考
+> 芯片数据手册链接见 `./.agents/notes/research/器件手册.md`
 
 ## 开发原则
 
@@ -22,10 +22,6 @@
 - https://oshwhub.com/vrxiaojie/multi-function-high-speed-isolat
 - https://oshwhub.com/eda_kwazdnpkc/ch334h_dev
 - https://oshwhub.com/ghost119900/voltage-ammeter
-
-我发现类似我想法的其实不少啊
-你一个都没找到
-说明你用的那个skill其实没啥用是吧？
 
 Agent-Native的硬件调试Link，同时是Agent-Native的PLC。
 Agent通过命令来和板子进行交互，实现Agent in the Loop闭环全自动硬件调试。
