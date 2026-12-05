@@ -53,7 +53,23 @@
       }
     },
     {
-      "label": "Flash USB",
+      "label": "Flash USB (Arduino CLI)",
+      "type": "shell",
+      "command": "dev=$(ls /dev/serial/by-id/usb-RoboLink_* 2>/dev/null | head -1); [ -n \"$dev\" ] || { echo 'RoboLink CDC not found, is the board connected?'; exit 1; }; dev=$(basename \"$(readlink -f \"$dev\")\"); sh \"$HOME/.arduino15/packages/STMicroelectronics/tools/STM32Tools/\"*/maple_upload.sh \"$dev\" 2 0x1eaf 0x0003 build/Release/RoboLink.bin",
+      "options": {
+        "cwd": "${workspaceFolder}",
+        "env": {
+          "PATH": "${env:HOME}/.local/bin:/home/linuxbrew/.linuxbrew/bin:${env:PATH}"
+        }
+      },
+      "problemMatcher": [],
+      "presentation": {
+        "reveal": "always",
+        "panel": "shared"
+      }
+    },
+    {
+      "label": "Flash USB (Python)",
       "type": "shell",
       "command": "python3 tools/flash_usb.py build/Release/RoboLink.bin",
       "options": {

@@ -10,4 +10,10 @@ openocd -f interface/cmsis-dap.cfg -f target/stm32f1x.cfg \
   -c "program bootloader/generic_boot20_pc13_12m.bin 0x08000000 verify reset exit"
 ```
 
-一次性烧进去即可，之后都走 `tools/flash_usb.py`。
+一次性烧进去即可。之后的固件走 STM32duino 标准上传脚本（Arduino CLI 自带）：
+
+```sh
+sh ~/.arduino15/packages/STMicroelectronics/tools/STM32Tools/*/maple_upload.sh ttyACM1 2 0x1eaf 0x0003 build/Release/RoboLink.bin
+```
+
+`tools/flash_usb.py` 是调试期的等价实现。
