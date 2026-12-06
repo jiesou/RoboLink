@@ -85,10 +85,10 @@ class Link:
 
 def power_cycle(link, params):
     channel = params.get("channel")
-    if not isinstance(channel, int) or channel < 1 or channel > 4:
+    if type(channel) is not int or channel < 1 or channel > 4:
         raise RpcError(-32602, "invalid params: channel")
     off_ms = params.get("off_ms", 1000)
-    if not isinstance(off_ms, int) or off_ms < 0 or off_ms > 60000:
+    if type(off_ms) is not int or off_ms < 0 or off_ms > 60000:
         raise RpcError(-32602, "invalid params: off_ms")
     before = link.call("channel_measure", {"channel": channel})
     was_on = bool(before.get("on"))
@@ -106,11 +106,13 @@ def power_cycle(link, params):
 
 def wait_input(link, params):
     index = params.get("input")
-    if not isinstance(index, int) or index < 0 or index > 4:
+    if type(index) is not int or index < 0 or index > 4:
         raise RpcError(-32602, "invalid params: input")
     level = params.get("level", True)
+    if type(level) is not bool:
+        raise RpcError(-32602, "invalid params: level")
     timeout_ms = params.get("timeout_ms", 5000)
-    if not isinstance(timeout_ms, int) or timeout_ms < 0 or timeout_ms > 600000:
+    if type(timeout_ms) is not int or timeout_ms < 0 or timeout_ms > 600000:
         raise RpcError(-32602, "invalid params: timeout_ms")
     deadline = time.time() + timeout_ms / 1000
     inputs = None
@@ -175,6 +177,9 @@ def main():
 
     composites = {"power_cycle": power_cycle, "wait_input": wait_input,
                   "self_test": self_test}
+    if method in composites and request.get("jsonrpc") != "2.0":
+        print_error(request_id, -32600, "invalid request")
+        return
     path = os.environ.get("ROBOLINK_DEVICE")
     if not path:
         ports = sorted(glob.glob("/dev/serial/by-id/usb-RoboLink_*"))
