@@ -91,12 +91,17 @@ def power_cycle(link, params):
     if not isinstance(off_ms, int) or off_ms < 0 or off_ms > 60000:
         raise RpcError(-32602, "invalid params: off_ms")
     before = link.call("channel_measure", {"channel": channel})
+    was_on = bool(before.get("on"))
     link.call("channel_control", {"channel": channel, "action": "off"})
     time.sleep(off_ms / 1000)
     link.call("channel_control", {"channel": channel, "action": "on"})
     time.sleep(0.3)
     after = link.call("channel_measure", {"channel": channel})
-    return {"channel": channel, "before": before, "after": after}
+    final_on = True
+    if not was_on:
+        link.call("channel_control", {"channel": channel, "action": "off"})
+        final_on = False
+    return {"channel": channel, "before": before, "after": after, "final_on": final_on}
 
 
 def wait_input(link, params):
