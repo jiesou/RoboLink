@@ -321,6 +321,27 @@ static int param_string(int params, const char *name, char *buf, size_t size)
     return 1;
 }
 
+/* rgb 参数三态：1=已解析，0=未给，-1=分量非法，-2=结构非法 */
+static int param_rgb(int params, uint8_t rgb[3])
+{
+    int rgb_index = find_key(params, "rgb");
+    if (rgb_index < 0) return 0;
+    if (tokens[rgb_index].type != JSMN_ARRAY || tokens[rgb_index].size != 3) return -2;
+    int component = rgb_index + 1;
+    for (uint8_t i = 0; i < 3; ++i) {
+        char buf[8];
+        int length = tokens[component].end - tokens[component].start;
+        if (length <= 0 || length >= (int)sizeof(buf)) return -1;
+        memcpy(buf, req_text + tokens[component].start, length);
+        buf[length] = 0;
+        int32_t value = (int32_t)strtol(buf, NULL, 10);
+        if (value < 0 || value > 255) return -1;
+        rgb[i] = (uint8_t)value;
+        component = token_skip(component);
+    }
+    return 1;
+}
+
 static void add_channel_object(uint8_t channel)
 {
     ina226_sample_t *sample = &ina226_samples[channel];
@@ -485,32 +506,16 @@ static void dispatch(char *line)
         resp_finish();
     } else if (token_is(method_index, "led_set")) {
         int32_t index;
-        int rgb_index = find_key(params, "rgb");
+        uint8_t rgb[3];
+        int rgb_result = param_rgb(params, rgb);
         if (param_int(params, "index", 0, &index) < 0 || index < 1 || index > 9
-                || rgb_index < 0 || tokens[rgb_index].type != JSMN_ARRAY
-                || tokens[rgb_index].size != 3) {
+                || rgb_result == 0 || rgb_result == -2) {
             send_error(-32602, "invalid params: index/rgb");
             return;
         }
-        int component = rgb_index + 1;
-        uint8_t rgb[3];
-        for (uint8_t i = 0; i < 3; ++i) {
-            int32_t value;
-            char buf[8];
-            int length = tokens[component].end - tokens[component].start;
-            if (length <= 0 || length >= (int)sizeof(buf)) {
-                send_error(-32602, "invalid params: rgb");
-                return;
-            }
-            memcpy(buf, req_text + tokens[component].start, length);
-            buf[length] = 0;
-            value = strtol(buf, NULL, 10);
-            if (value < 0 || value > 255) {
-                send_error(-32602, "invalid params: rgb");
-                return;
-            }
-            rgb[i] = (uint8_t)value;
-            component = token_skip(component);
+        if (rgb_result < 0) {
+            send_error(-32602, "invalid params: rgb");
+            return;
         }
         led_manual[index] = 1;
         led_effect[index] = LED_EFFECT_NONE;
@@ -546,30 +551,9 @@ static void dispatch(char *line)
             return;
         }
         uint8_t rgb[3] = {0, 255, 0};
-        int rgb_index = find_key(params, "rgb");
-        if (rgb_index >= 0) {
-            if (tokens[rgb_index].type != JSMN_ARRAY || tokens[rgb_index].size != 3) {
-                send_error(-32602, "invalid params: rgb");
-                return;
-            }
-            int component = rgb_index + 1;
-            for (uint8_t i = 0; i < 3; ++i) {
-                char buf[8];
-                int length = tokens[component].end - tokens[component].start;
-                if (length <= 0 || length >= (int)sizeof(buf)) {
-                    send_error(-32602, "invalid params: rgb");
-                    return;
-                }
-                memcpy(buf, req_text + tokens[component].start, length);
-                buf[length] = 0;
-                int32_t value = (int32_t)strtol(buf, NULL, 10);
-                if (value < 0 || value > 255) {
-                    send_error(-32602, "invalid params: rgb");
-                    return;
-                }
-                rgb[i] = (uint8_t)value;
-                component = token_skip(component);
-            }
+        if (param_rgb(params, rgb) < 0) {
+            send_error(-32602, "invalid params: rgb");
+            return;
         }
         uint32_t end = duration > 0 ? HAL_GetTick() + (uint32_t)duration : 0;
         if (index == 0) {
