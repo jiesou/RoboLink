@@ -353,6 +353,10 @@ static void dispatch(char *line)
             send_error(-32602, "invalid params: action");
             return;
         }
+        if (strcmp(action, "on") == 0 && channels[channel].fault) {
+            send_error(-32602, "channel fault: clear_fault first");
+            return;
+        }
         channels[channel].pulse_active = 0;
         channel_set(channel, strcmp(action, "on") == 0);
         resp_reset();
@@ -366,6 +370,10 @@ static void dispatch(char *line)
         if (param_int(params, "duration_ms", 500, &duration) < 0
                 || duration < 50 || duration > 10000) {
             send_error(-32602, "invalid params: duration_ms");
+            return;
+        }
+        if (channels[channel].fault) {
+            send_error(-32602, "channel fault: clear_fault first");
             return;
         }
         channel_set(channel, 1);
