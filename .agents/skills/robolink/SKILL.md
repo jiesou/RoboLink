@@ -32,6 +32,7 @@ echo '{"jsonrpc":"2.0","id":1,"method":"channel_measure","params":{"channel":0}}
 | `inputs_read` | 无 | `{"jsonrpc":"2.0","id":1,"method":"inputs_read"}` |
 | `wait_input` | `input`(0-4)，`level` 默认true（必须布尔），`timeout_ms` 默认5000（0–600000，脚本组合） | `{"jsonrpc":"2.0","id":1,"method":"wait_input","params":{"input":0,"level":true,"timeout_ms":5000}}` |
 | `led_set` | `index`(1-9)，`rgb`=[r,g,b]，每分量 0–255 | `{"jsonrpc":"2.0","id":1,"method":"led_set","params":{"index":6,"rgb":[255,0,0]}}` |
+| `led_effect` | `effect`=`solid`/`breathe`/`blink`/`chase`/`rainbow`，`index` 缺省0=整组，`rgb` 缺省绿，`duration_ms` 缺省10000（0=持续到 led_auto） | `{"jsonrpc":"2.0","id":1,"method":"led_effect","params":{"effect":"chase","index":6,"duration_ms":5000}}` |
 | `led_brightness` | `brightness` 必填 0–255，默认 64（别名 `led.brightness`） | `{"jsonrpc":"2.0","id":1,"method":"led_brightness","params":{"brightness":128}}` |
 | `led_auto` | `index` 可选，缺省/0=全部恢复语义 | `{"jsonrpc":"2.0","id":1,"method":"led_auto","params":{}}` |
 | `beep` | `duration_ms` 默认200，**钳位**到 10–5000 后回包为钳后值（不报错） | `{"jsonrpc":"2.0","id":1,"method":"beep","params":{"duration_ms":200}}` |
@@ -60,7 +61,7 @@ echo '{"jsonrpc":"2.0","id":1,"method":"channel_measure","params":{"channel":0}}
 |---|---|
 | -32700 | 请求不是合法 JSON（脚本本地或 tio 直发时固件产生，id=null） |
 | -32600 | 不是合法 JSON-RPC 2.0 请求（缺 method 或 jsonrpc 不为 "2.0"） |
-| -32601 | 方法不存在（固件方法以工具表为准；`led_effect` 未实现也在此列） |
+| -32601 | 方法不存在（固件方法以工具表为准） |
 | -32602 | 参数非法（如 channel 不在 1-4、action 不是 on/off、pulse 的 duration_ms 越界、protect 缺 max_current_ma、fault 锁存期 on/pulse） |
 | -32603 | 脚本本地失败：找不到设备、串口被占用、等固件应答超时、固件回包不是 JSON |
 
@@ -74,7 +75,7 @@ echo '{"jsonrpc":"2.0","id":1,"method":"channel_measure","params":{"channel":0}}
 - `channel_control`/`channel_protect`/`channel_clear_fault`：返回单路通道对象复核状态。
 - `channel_pulse`：通道对象加 `duration_ms` 字段（异步，见状态语义）。
 - `power_cycle`：`{channel, before, after, final_on}`；`self_test`：`{pass, missing, base, channels, final}`，其中 `channels` 是测试窗口内快照（测时 on:true），`final` 是恢复测前状态后的 `{channels:[...]}` 快照；`wait_input`：`{matched, inputs}`。
-- `led_set`：`{index, rgb}`；`led_auto`：只回 `{index}`（0=全部恢复语义）；`led_brightness`：`{brightness}`（0=全灭，语义与手动灯共用）。`beep`：`{duration_ms}`（钳后值）；`play_tune`：`{tune}`（参数名是 `name`，回包字段是 `tune`）。
+- `led_set`：`{index, rgb}`；`led_auto`：只回 `{index}`（0=全部恢复语义）；`led_brightness`：`{brightness}`（0=全灭，语义与手动灯共用）。`led_effect`：`{index, effect}`；故障红闪优先于效果，`led_set` 清掉该灯效果，`led_auto` 清效果+手动。`beep`：`{duration_ms}`（钳后值）；`play_tune`：`{tune}`（参数名是 `name`，回包字段是 `tune`）。
 - `robolink_info`：`{fw_version, uptime_ms, led_brightness, channel_count, ina226, present, channels}`；当前亮度看此字段，重启后回到默认 64（不持久）。
 
 ## 安全红线

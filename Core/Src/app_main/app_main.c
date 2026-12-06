@@ -33,6 +33,19 @@ static uint8_t led_manual[10];
 static uint8_t led_manual_rgb[10][3];
 static uint8_t led_brightness = 64;
 
+typedef enum {
+    LED_EFFECT_NONE,
+    LED_EFFECT_SOLID,
+    LED_EFFECT_BREATHE,
+    LED_EFFECT_BLINK,
+    LED_EFFECT_CHASE,
+    LED_EFFECT_RAINBOW,
+} led_effect_t;
+
+static uint8_t led_effect[10];
+static uint8_t led_effect_rgb[10][3];
+static uint32_t led_effect_end[10];
+
 static char resp[768];
 static char id_buf[32];
 static int resp_len;
@@ -119,6 +132,48 @@ static uint8_t idle_green(uint8_t number, uint32_t now)
     return (uint8_t)(96 - 2 * dist);
 }
 
+static void hue_to_rgb(uint8_t hue, uint8_t rgb[3])
+{
+    uint8_t sector = hue / 43;
+    uint8_t frac = (uint8_t)((hue - sector * 43) * 6);
+    switch (sector) {
+        case 0: rgb[0]=255; rgb[1]=frac; rgb[2]=0; break;
+        case 1: rgb[0]=(uint8_t)(255-frac); rgb[1]=255; rgb[2]=0; break;
+        case 2: rgb[0]=0; rgb[1]=255; rgb[2]=frac; break;
+        case 3: rgb[0]=0; rgb[1]=(uint8_t)(255-frac); rgb[2]=255; break;
+        case 4: rgb[0]=frac; rgb[1]=0; rgb[2]=255; break;
+        default: rgb[0]=255; rgb[1]=0; rgb[2]=(uint8_t)(255-frac); break;
+    }
+}
+
+/* 返回 1 表示该灯由效果接管；到期自动清除回语义 */
+static int led_effect_render(uint8_t number, uint32_t now, uint8_t rgb[3])
+{
+    uint8_t effect = led_effect[number];
+    if (effect == LED_EFFECT_NONE) return 0;
+    if (led_effect_end[number] && (int32_t)(now - led_effect_end[number]) >= 0) {
+        led_effect[number] = LED_EFFECT_NONE;
+        return 0;
+    }
+    uint8_t *color = led_effect_rgb[number];
+    if (effect == LED_EFFECT_SOLID) {
+        memcpy(rgb, color, 3);
+    } else if (effect == LED_EFFECT_BREATHE) {
+        uint32_t phase = now % 2000;
+        uint32_t level = phase < 1000 ? phase * 255 / 1000 : (2000 - phase) * 255 / 1000;
+        for (uint8_t i = 0; i < 3; ++i) rgb[i] = (uint8_t)(color[i] * level / 255);
+    } else if (effect == LED_EFFECT_BLINK) {
+        if ((now / 500) % 2 == 0) memcpy(rgb, color, 3);
+        else memset(rgb, 0, 3);
+    } else if (effect == LED_EFFECT_CHASE) {
+        uint32_t level = idle_green(number, now);
+        for (uint8_t i = 0; i < 3; ++i) rgb[i] = (uint8_t)(color[i] * level / 96);
+    } else {
+        hue_to_rgb((uint8_t)(now / 8 + number * 28), rgb);
+    }
+    return 1;
+}
+
 static void led_refresh(uint32_t now)
 {
     if (now < 1000) {
@@ -130,12 +185,19 @@ static void led_refresh(uint32_t now)
         return;
     }
     for (uint8_t i = 0; i < 4; ++i) {
-        if (!led_manual[i + 1]) {
+        uint8_t rgb[3];
+        if (led_effect_render(i + 1, now, rgb)) {
+            led_show(i + 1, rgb[0], rgb[1], rgb[2]);
+        } else if (!led_manual[i + 1]) {
             if (input_level[i]) led_show(i + 1, 0, 255, 0);
             else led_show(i + 1, 0, idle_green(i + 1, now), 0);
         }
     }
-    if (!led_manual[5]) {
+    {
+        uint8_t rgb[3];
+        if (led_effect_render(5, now, rgb)) {
+            led_show(5, rgb[0], rgb[1], rgb[2]);
+        } else if (!led_manual[5]) {
         if (x4_mv == 0) {
             led_show(5, 0, idle_green(5, now), 0);
         } else {
@@ -143,9 +205,15 @@ static void led_refresh(uint32_t now)
             if (level > 255) level = 255;
             led_show(5, 0, (uint8_t)level, (uint8_t)level);
         }
+        }
     }
     for (uint8_t channel = 0; channel < 4; ++channel) {
         uint8_t number = channel + 6;
+        uint8_t rgb[3];
+        if (!channels[channel].fault && led_effect_render(number, now, rgb)) {
+            led_show(number, rgb[0], rgb[1], rgb[2]);
+            continue;
+        }
         if (led_manual[number]) continue;
         if (channels[channel].fault) {
             if ((now / 250) % 2 == 0) led_show(number, 255, 0, 0);
@@ -445,10 +513,78 @@ static void dispatch(char *line)
             component = token_skip(component);
         }
         led_manual[index] = 1;
+        led_effect[index] = LED_EFFECT_NONE;
         memcpy(led_manual_rgb[index], rgb, 3);
         resp_reset();
         resp_add("\"result\":{\"index\":%ld,\"rgb\":[%u,%u,%u]}}",
                  (long)index, rgb[0], rgb[1], rgb[2]);
+        resp_finish();
+    } else if (token_is(method_index, "led_effect")) {
+        int32_t index, duration;
+        char effect[16];
+        if (param_int(params, "index", 0, &index) < 0 || index < 0 || index > 9) {
+            send_error(-32602, "invalid params: index");
+            return;
+        }
+        if (param_string(params, "effect", effect, sizeof(effect)) <= 0) {
+            send_error(-32602, "invalid params: effect");
+            return;
+        }
+        uint8_t effect_id;
+        if (strcmp(effect, "solid") == 0) effect_id = LED_EFFECT_SOLID;
+        else if (strcmp(effect, "breathe") == 0) effect_id = LED_EFFECT_BREATHE;
+        else if (strcmp(effect, "blink") == 0) effect_id = LED_EFFECT_BLINK;
+        else if (strcmp(effect, "chase") == 0) effect_id = LED_EFFECT_CHASE;
+        else if (strcmp(effect, "rainbow") == 0) effect_id = LED_EFFECT_RAINBOW;
+        else {
+            send_error(-32602, "invalid params: effect");
+            return;
+        }
+        int duration_result = param_int(params, "duration_ms", 10000, &duration);
+        if (duration_result < 0 || duration < 0 || duration > 60000) {
+            send_error(-32602, "invalid params: duration_ms");
+            return;
+        }
+        uint8_t rgb[3] = {0, 255, 0};
+        int rgb_index = find_key(params, "rgb");
+        if (rgb_index >= 0) {
+            if (tokens[rgb_index].type != JSMN_ARRAY || tokens[rgb_index].size != 3) {
+                send_error(-32602, "invalid params: rgb");
+                return;
+            }
+            int component = rgb_index + 1;
+            for (uint8_t i = 0; i < 3; ++i) {
+                char buf[8];
+                int length = tokens[component].end - tokens[component].start;
+                if (length <= 0 || length >= (int)sizeof(buf)) {
+                    send_error(-32602, "invalid params: rgb");
+                    return;
+                }
+                memcpy(buf, req_text + tokens[component].start, length);
+                buf[length] = 0;
+                int32_t value = (int32_t)strtol(buf, NULL, 10);
+                if (value < 0 || value > 255) {
+                    send_error(-32602, "invalid params: rgb");
+                    return;
+                }
+                rgb[i] = (uint8_t)value;
+                component = token_skip(component);
+            }
+        }
+        uint32_t end = duration > 0 ? HAL_GetTick() + (uint32_t)duration : 0;
+        if (index == 0) {
+            for (uint8_t number = 1; number <= 9; ++number) {
+                led_effect[number] = effect_id;
+                memcpy(led_effect_rgb[number], rgb, 3);
+                led_effect_end[number] = end;
+            }
+        } else {
+            led_effect[index] = effect_id;
+            memcpy(led_effect_rgb[index], rgb, 3);
+            led_effect_end[index] = end;
+        }
+        resp_reset();
+        resp_add("\"result\":{\"index\":%ld,\"effect\":\"%s\"}}", (long)index, effect);
         resp_finish();
     } else if (token_is(method_index, "led_brightness") || token_is(method_index, "led.brightness")) {
         int32_t brightness;
@@ -467,8 +603,13 @@ static void dispatch(char *line)
             send_error(-32602, "invalid params: index");
             return;
         }
-        if (index == 0) memset(led_manual, 0, sizeof(led_manual));
-        else led_manual[index] = 0;
+        if (index == 0) {
+            memset(led_manual, 0, sizeof(led_manual));
+            memset(led_effect, 0, sizeof(led_effect));
+        } else {
+            led_manual[index] = 0;
+            led_effect[index] = LED_EFFECT_NONE;
+        }
         resp_reset();
         resp_add("\"result\":{\"index\":%ld}}", (long)index);
         resp_finish();
