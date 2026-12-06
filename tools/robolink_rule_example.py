@@ -6,9 +6,7 @@
 边沿触发：只认 False->True 的跳变，输入一直为高时不会反复触发。
 CH3 是低边开关（channel=4）：脉冲期间给目标板上电，目标板正压由外部端子供给。
 """
-import glob
 import importlib.util
-import os
 import pathlib
 import time
 
@@ -22,16 +20,8 @@ def triggered(previous, current):
     return not previous and bool(current)
 
 
-def resolve_device():
-    path = os.environ.get("ROBOLINK_DEVICE")
-    if path:
-        return path
-    ports = sorted(glob.glob("/dev/serial/by-id/usb-RoboLink_*"))
-    return ports[0] if ports else None
-
-
 def main():
-    path = resolve_device()
+    path = robolink.resolve_device()
     if not path:
         print("device not found: no RoboLink CDC")
         return 1

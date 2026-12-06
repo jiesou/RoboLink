@@ -178,6 +178,14 @@ def self_test(link, params):
     return {"pass": passed, "missing": missing, "base": base, "channels": rows, "final": final}
 
 
+def resolve_device():
+    path = os.environ.get("ROBOLINK_DEVICE")
+    if path:
+        return path
+    ports = sorted(glob.glob("/dev/serial/by-id/usb-RoboLink_*"))
+    return ports[0] if ports else None
+
+
 def main():
     raw = sys.stdin.readline()
     try:
@@ -199,10 +207,7 @@ def main():
     if method in composites and request.get("jsonrpc") != "2.0":
         print_error(request_id, -32600, "invalid request")
         return
-    path = os.environ.get("ROBOLINK_DEVICE")
-    if not path:
-        ports = sorted(glob.glob("/dev/serial/by-id/usb-RoboLink_*"))
-        path = ports[0] if ports else None
+    path = resolve_device()
     if not path:
         print_error(request_id, -32603, "device not found")
         return

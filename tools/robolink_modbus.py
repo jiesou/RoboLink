@@ -15,7 +15,6 @@
 
 同一时刻只伺候一种会话：本脚本启动时独占 CDC 串口，退出即释放。
 """
-import glob
 import importlib.util
 import os
 import pathlib
@@ -111,16 +110,8 @@ class HoldingRegistersBlock(ModbusSequentialDataBlock):
             self._limits[address + i] = int(value)
 
 
-def resolve_device():
-    path = os.environ.get("ROBOLINK_DEVICE")
-    if path:
-        return path
-    ports = sorted(glob.glob("/dev/serial/by-id/usb-RoboLink_*"))
-    return ports[0] if ports else None
-
-
 def main():
-    path = resolve_device()
+    path = robolink.resolve_device()
     if not path:
         print("device not found: no RoboLink CDC", file=sys.stderr)
         return 1
