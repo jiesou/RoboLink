@@ -276,6 +276,7 @@ static int8_t CDC_Control_FS(uint8_t cmd, uint8_t* pbuf, uint16_t length)
 static int8_t CDC_Receive_FS(uint8_t* Buf, uint32_t *Len)
 {
   /* USER CODE BEGIN 6 */
+  dtr_toggles = 0; /* 收到正常数据即取消 DFU 误触发（脚本反复开关串口不算烧录意图） */
   for (uint32_t i = 0; i < *Len; ++i) {
     uint8_t next = (uint8_t)((usb_rx_head + 1) % USB_RX_SIZE);
     if (next != usb_rx_tail) {
