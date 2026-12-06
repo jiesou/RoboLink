@@ -74,7 +74,7 @@ Agent通过命令来和板子进行交互，实现Agent in the Loop闭环全自�
 主要逻辑： `Core/Src/app_main`
 硬件层： `Core/Src/hal`
 
-USB：板载 USB 口跑 CDC 虚拟串口，同一口可触发 DFU 烧录
+USB：板载 USB 口跑 CDC 虚拟串口，同一口可触发 DFU 烧录；Agent 接口走 JSON-RPC 2.0 NDJSON：`tools/robolink.py` 薄脚本 + `.agents/skills/robolink/SKILL.md`，路线见 [.agents/notes/decisions/软件产品规划.md](.agents/notes/decisions/软件产品规划.md)
 
 ## 路线图
 

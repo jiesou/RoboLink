@@ -1,0 +1,187 @@
+#!/usr/bin/env python3
+import fcntl
+import glob
+import json
+import os
+import select
+import sys
+import termios
+import time
+import tty
+
+
+def print_error(request_id, code, message):
+    print(json.dumps({"jsonrpc": "2.0", "id": request_id,
+                      "error": {"code": code, "message": message}}))
+
+
+class RpcError(Exception):
+    def __init__(self, code, message):
+        super().__init__(message)
+        self.code = code
+        self.message = message
+
+
+class Link:
+    def __init__(self, path):
+        self.fd = os.open(path, os.O_RDWR | os.O_NOCTTY | os.O_NONBLOCK)
+        try:
+            fcntl.flock(self.fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError:
+            os.close(self.fd)
+            raise RpcError(-32603, "device busy")
+        tty.setraw(self.fd)
+        attrs = termios.tcgetattr(self.fd)
+        attrs[4] = attrs[5] = termios.B115200
+        termios.tcsetattr(self.fd, termios.TCSANOW, attrs)
+        self.buffer = bytearray()
+        self.next_id = 0
+
+    def close(self):
+        os.close(self.fd)
+
+    def call(self, method, params=None, timeout=5.0):
+        self.next_id += 1
+        request = {"jsonrpc": "2.0", "id": self.next_id, "method": method}
+        if params is not None:
+            request["params"] = params
+        line = json.dumps(request).encode() + b"\n"
+        os.write(self.fd, line)
+        response = self.read_line(timeout)
+        try:
+            parsed = json.loads(response)
+        except ValueError:
+            raise RpcError(-32603, "invalid response from device")
+        if "error" in parsed:
+            error = parsed["error"]
+            raise RpcError(error.get("code", -32603), error.get("message", "device error"))
+        return parsed.get("result")
+
+    def read_line(self, timeout):
+        deadline = time.time() + timeout
+        while time.time() < deadline:
+            newline = self.buffer.find(b"\n")
+            if newline >= 0:
+                line = bytes(self.buffer[:newline + 1])
+                del self.buffer[:newline + 1]
+                return line.strip()
+            ready, _, _ = select.select([self.fd], [], [], 0.2)
+            if ready:
+                try:
+                    chunk = os.read(self.fd, 4096)
+                except BlockingIOError:
+                    continue
+                if chunk:
+                    self.buffer += chunk
+        raise RpcError(-32603, "timeout waiting for response")
+
+
+def channel_param(params, allow_all=False):
+    channel = params.get("channel", 0 if allow_all else None)
+    if not isinstance(channel, int) or channel < (0 if allow_all else 1) or channel > 4:
+        raise RpcError(-32602, "invalid params: channel")
+    return channel
+
+
+def power_cycle(link, params):
+    channel = channel_param(params)
+    off_ms = params.get("off_ms", 1000)
+    if not isinstance(off_ms, int) or off_ms < 0 or off_ms > 60000:
+        raise RpcError(-32602, "invalid params: off_ms")
+    before = link.call("channel_measure", {"channel": channel})
+    link.call("channel_control", {"channel": channel, "action": "off"})
+    time.sleep(off_ms / 1000)
+    link.call("channel_control", {"channel": channel, "action": "on"})
+    time.sleep(0.3)
+    after = link.call("channel_measure", {"channel": channel})
+    return {"channel": channel, "before": before, "after": after}
+
+
+def wait_input(link, params):
+    index = params.get("input")
+    if not isinstance(index, int) or index < 0 or index > 4:
+        raise RpcError(-32602, "invalid params: input")
+    level = params.get("level", True)
+    timeout_ms = params.get("timeout_ms", 5000)
+    if not isinstance(timeout_ms, int) or timeout_ms < 0 or timeout_ms > 600000:
+        raise RpcError(-32602, "invalid params: timeout_ms")
+    deadline = time.time() + timeout_ms / 1000
+    inputs = None
+    matched = False
+    while True:
+        inputs = link.call("inputs_read", {})
+        if index < 4:
+            value = inputs.get(f"x{index}")
+        else:
+            value = inputs.get("x4_mv", 0) > 3300
+        if value == level:
+            matched = True
+            break
+        if time.time() >= deadline:
+            break
+        time.sleep(0.05)
+    return {"matched": matched, "inputs": inputs}
+
+
+def self_test(link):
+    base = link.call("channel_measure", {"channel": 0})
+    rows = []
+    passed = all(item.get("present") for item in base.get("channels", []))
+    for channel in (1, 2, 3, 4):
+        link.call("channel_control", {"channel": channel, "action": "on"})
+        time.sleep(0.2)
+        row = link.call("channel_measure", {"channel": channel})
+        link.call("channel_control", {"channel": channel, "action": "off"})
+        time.sleep(0.1)
+        if not row.get("present"):
+            passed = False
+        rows.append(row)
+    link.call("beep", {"duration_ms": 200 if passed else 1000}, timeout=2.0)
+    return {"pass": passed, "base": base, "channels": rows}
+
+
+def main():
+    raw = sys.stdin.readline()
+    try:
+        request = json.loads(raw)
+        if not isinstance(request, dict):
+            raise ValueError
+    except ValueError:
+        print_error(None, -32700, "parse error")
+        return
+    request_id = request.get("id")
+    method = request.get("method")
+    params = request.get("params") or {}
+    if not isinstance(method, str) or not isinstance(params, dict):
+        print_error(request_id, -32600, "invalid request")
+        return
+
+    composites = {"power_cycle": power_cycle, "wait_input": wait_input,
+                  "self_test": lambda link, p: self_test(link)}
+    path = os.environ.get("ROBOLINK_DEVICE")
+    if not path:
+        ports = sorted(glob.glob("/dev/serial/by-id/usb-RoboLink_*"))
+        path = ports[0] if ports else None
+    if not path:
+        print_error(request_id, -32603, "device not found")
+        return
+
+    link = None
+    try:
+        link = Link(path)
+        if method in composites:
+            result = composites[method](link, params)
+            print(json.dumps({"jsonrpc": "2.0", "id": request_id, "result": result}))
+        else:
+            # 透传原始请求，固件响应原样打印
+            os.write(link.fd, (json.dumps(request) + "\n").encode())
+            print(link.read_line(5.0).decode(errors="replace"))
+    except RpcError as error:
+        print_error(request_id, error.code, error.message)
+    finally:
+        if link is not None:
+            link.close()
+
+
+if __name__ == "__main__":
+    main()
