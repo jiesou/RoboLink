@@ -98,7 +98,7 @@ static uint8_t dtr_state;
 static uint8_t dtr_toggles;
 static uint32_t dtr_tick;
 
-#define USB_RX_SIZE 64
+#define USB_RX_SIZE 512
 static volatile uint8_t usb_rx[USB_RX_SIZE];
 static volatile uint8_t usb_rx_head;
 static volatile uint8_t usb_rx_tail;
