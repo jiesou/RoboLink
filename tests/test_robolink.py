@@ -110,5 +110,19 @@ class SelfTestTest(unittest.TestCase):
         self.assertFalse(link.on[1])
 
 
+spec2 = importlib.util.spec_from_file_location(
+    "rule_example", pathlib.Path(__file__).parent.parent / "tools" / "robolink_rule_example.py")
+rule_example = importlib.util.module_from_spec(spec2)
+spec2.loader.exec_module(rule_example)
+
+
+class RuleEdgeTest(unittest.TestCase):
+    def test_rising_edge_only(self):
+        self.assertTrue(rule_example.triggered(False, True))
+        self.assertFalse(rule_example.triggered(True, True))
+        self.assertFalse(rule_example.triggered(True, False))
+        self.assertFalse(rule_example.triggered(False, False))
+
+
 if __name__ == "__main__":
     unittest.main()
