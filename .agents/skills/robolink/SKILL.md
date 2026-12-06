@@ -11,7 +11,7 @@ description: RoboLink 硬件调试链。需要给目标板上下电、开关通�
 echo '{"jsonrpc":"2.0","id":1,"method":"channel_measure","params":{"channel":0}}' | python3 tools/robolink.py
 ```
 
-- 一次调用一行请求，stdout 一行 JSON-RPC 2.0 响应（`result` 或 `error{code,message}`），调用必须带 `id` 原样回显（超长 id 截断不可靠）。脚本退出即释放串口，状态全在固件里。脚本只要打印出这一行，退出码恒为 0——成败看 `error.code`，不要靠 rc 判断（找不到设备、串口忙、打开失败同理都回一行为 -32603）。
+- 一次调用一行请求，stdout 一行 JSON-RPC 2.0 响应（`result` 或 `error{code,message}`），调用必须带 `id` 原样回显（超长 id 截断不可靠）。脚本退出即释放串口，状态全在固件里。普通 RPC 约 30ms 级，`self_test` 约 1–2 秒、`power_cycle` 约 off_ms+0.3 秒，慢是正常的，不要重发。脚本只要打印出这一行，退出码恒为 0——成败看 `error.code`，不要靠 rc 判断（找不到设备、串口忙、打开失败同理都回一行为 -32603）。
 - 设备默认自动找 `/dev/serial/by-id/usb-RoboLink_*`；多板固定用环境变量 `ROBOLINK_DEVICE` 指明。
 - 人眼冒烟：在 tio 里粘一行同样的 JSON-RPC 请求，固件直接回一行。注意 `power_cycle`/`wait_input`/`self_test` 是脚本组合方法、固件里没有，tio 直发它们回 `-32601`。
 - 编号对照（最易开错路，先看这张表）：RPC 的 `channel` 参数是 **1–4，对应板上丝印 CH0–CH3**（如 `channel:2` = CH1）；0=全部 只用于 `channel_status`/`channel_measure`。通道对象回包同时带 `channel`(1-4) 和 `label`("CH0"–"CH3")，上电前靠 `label` 自证没开错路。
@@ -32,7 +32,7 @@ echo '{"jsonrpc":"2.0","id":1,"method":"channel_measure","params":{"channel":0}}
 | `inputs_read` | 无 | `{"jsonrpc":"2.0","id":1,"method":"inputs_read"}` |
 | `wait_input` | `input`(0-4)，`level` 默认true（必须布尔），`timeout_ms` 默认5000（0–600000，脚本组合） | `{"jsonrpc":"2.0","id":1,"method":"wait_input","params":{"input":0,"level":true,"timeout_ms":5000}}` |
 | `led_set` | `index`(1-9)，`rgb`=[r,g,b]，每分量 0–255 | `{"jsonrpc":"2.0","id":1,"method":"led_set","params":{"index":6,"rgb":[255,0,0]}}` |
-| `led_effect` | `effect`=`solid`/`breathe`/`blink`/`chase`/`rainbow`，`index` 缺省0=整组，`rgb` 缺省绿，`duration_ms` 缺省10000（0=持续到 led_auto） | `{"jsonrpc":"2.0","id":1,"method":"led_effect","params":{"effect":"chase","index":6,"duration_ms":5000}}` |
+| `led_effect` | `effect`=`solid`/`breathe`/`blink`/`chase`/`rainbow`，`index` 0–9 缺省0=整组，`rgb` 缺省绿（rainbow 忽略 rgb，其余四效果用 rgb），`duration_ms` 缺省10000、合法 0–60000（0=持续到 led_auto），回包带实际 `duration_ms` | `{"jsonrpc":"2.0","id":1,"method":"led_effect","params":{"effect":"chase","index":6,"duration_ms":5000}}` |
 | `led_brightness` | `brightness` 必填 0–255，默认 64（别名 `led.brightness`） | `{"jsonrpc":"2.0","id":1,"method":"led_brightness","params":{"brightness":128}}` |
 | `led_auto` | `index` 可选，缺省/0=全部恢复语义 | `{"jsonrpc":"2.0","id":1,"method":"led_auto","params":{}}` |
 | `beep` | `duration_ms` 默认200，**钳位**到 10–5000 后回包为钳后值（不报错） | `{"jsonrpc":"2.0","id":1,"method":"beep","params":{"duration_ms":200}}` |
@@ -51,6 +51,7 @@ echo '{"jsonrpc":"2.0","id":1,"method":"channel_measure","params":{"channel":0}}
 - `wait_input`：目标电平已满足时立即返回 `matched:true`；超时是正常返回 `{matched:false, inputs:<最后一次值>}`，不是 error。X4(input=4) 以 `x4_mv > 3300` 判高、`<= 3300` 判低，所以电压低且要 `level:false` 时会立即 matched。`inputs_read` 每次调用先刷新采样再回；`channel_status` 的测量字段是最后周期采样（约 100ms 开通道时/1s 全关时刷新），要新鲜值用 `channel_measure`。
 - `present:false` = 该路 INA226 没探到（缺颗/地址绑带问题）：`bus_mv/current_ma` 恒 0 不可信，但继电器仍可开关。当前这块板的已知基线：CH2/CH3 的 `present` 为 false（0x42/0x43 无应答，板级绑带问题未修），所以 `self_test` 预期 `pass:false`、`missing:[3,4]`，修板前别信 CH2/CH3 测流。
 - `beep`/`play_tune` 都是**立即返回异步播放**：回包快于发声时长（beep 120ms 约 30–60ms 回包），紧接着的操作可能与发声重叠；再发一条曲调会打断前一条。
+- `led_effect`：回执只证明固件受理、灯的呈现只能人眼看（无效果回读）。到期自动清除回语义（被覆盖前若有手动色则恢复手动色）；同灯再发效果直接覆盖；故障红闪压住效果（清除故障后未到期效果继续）。`missing` 里的数字是 channel 编号（1–4），对丝印 CHn 要减 1。
 - 输入空闲基线（本板实测）：X0–X3 空闲为 `true`，X4 空闲为 `0mV`；据此可预判 wait_input 应立即命中还是超时。
 - 验 `power_cycle` 保持开：先 `channel_control on` 再跑 `power_cycle`，结束应 `final_on:true`；测前关则结束关，不要拿 off 起步当保持开失败。
 - `channel_measure` 开着通道却 `bus_mv:0` 时，优先查 COM 跳线档位（在 0V 档/未供电母线就是 0），再怀疑没接负载。
@@ -75,8 +76,15 @@ echo '{"jsonrpc":"2.0","id":1,"method":"channel_measure","params":{"channel":0}}
 - `channel_control`/`channel_protect`/`channel_clear_fault`：返回单路通道对象复核状态。
 - `channel_pulse`：通道对象加 `duration_ms` 字段（异步，见状态语义）。
 - `power_cycle`：`{channel, before, after, final_on}`；`self_test`：`{pass, missing, base, channels, final}`，其中 `channels` 是测试窗口内快照（测时 on:true），`final` 是恢复测前状态后的 `{channels:[...]}` 快照；`wait_input`：`{matched, inputs}`。
-- `led_set`：`{index, rgb}`；`led_auto`：只回 `{index}`（0=全部恢复语义）；`led_brightness`：`{brightness}`（0=全灭，语义与手动灯共用）。`led_effect`：`{index, effect}`；故障红闪优先于效果，`led_set` 清掉该灯效果，`led_auto` 清效果+手动。`beep`：`{duration_ms}`（钳后值）；`play_tune`：`{tune}`（参数名是 `name`，回包字段是 `tune`）。
+- `led_set`：`{index, rgb}`；`led_auto`：只回 `{index}`（0=全部恢复语义）；`led_brightness`：`{brightness}`（0=全灭，语义与手动灯共用）。`led_effect`：`{index, effect, duration_ms}`；故障红闪优先于效果，`led_set` 清掉该灯效果，`led_auto` 清效果+手动。`beep`：`{duration_ms}`（钳后值）；`play_tune`：`{tune}`（参数名是 `name`，回包字段是 `tune`）。
 - `robolink_info`：`{fw_version, uptime_ms, led_brightness, channel_count, ina226, present, channels}`；当前亮度看此字段，重启后回到默认 64（不持久）。
+
+## led_effect 回归序列（可直接照跑）
+
+```sh
+for e in solid breathe blink chase rainbow; do echo "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"led_effect\",\"params\":{\"effect\":\"$e\",\"duration_ms\":800}}" | python3 tools/robolink.py; sleep 1; done
+echo '{"jsonrpc":"2.0","id":1,"method":"led_auto","params":{"index":0}}' | python3 tools/robolink.py
+```
 
 ## 安全红线
 
