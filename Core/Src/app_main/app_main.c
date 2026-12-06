@@ -10,6 +10,8 @@
 #include <string.h>
 #include <stdlib.h>
 #include <stdarg.h>
+#include <errno.h>
+#include <limits.h>
 
 #define FW_VERSION "0.1.0"
 
@@ -311,7 +313,11 @@ static int param_int(int params, const char *name, int32_t fallback, int32_t *ou
     if (length <= 0 || length >= (int)sizeof(buf)) return -1;
     memcpy(buf, req_text + tokens[index].start, length);
     buf[length] = 0;
-    *out = (int32_t)strtol(buf, NULL, 10);
+    char *end = NULL;
+    errno = 0;
+    long value = strtol(buf, &end, 10);
+    if (errno == ERANGE || end == buf || *end != 0 || value < INT32_MIN || value > INT32_MAX) return -1;
+    *out = (int32_t)value;
     return 1;
 }
 
@@ -339,9 +345,11 @@ static int param_rgb(int params, uint8_t rgb[3])
         if (length <= 0 || length >= (int)sizeof(buf)) return -1;
         memcpy(buf, req_text + tokens[component].start, length);
         buf[length] = 0;
-        int32_t value = (int32_t)strtol(buf, NULL, 10);
-        if (value < 0 || value > 255) return -1;
-        rgb[i] = (uint8_t)value;
+        char *end = NULL;
+        errno = 0;
+        long parsed = strtol(buf, &end, 10);
+        if (errno == ERANGE || end == buf || *end != 0 || parsed < 0 || parsed > 255) return -1;
+        rgb[i] = (uint8_t)parsed;
         component = token_skip(component);
     }
     return 1;
