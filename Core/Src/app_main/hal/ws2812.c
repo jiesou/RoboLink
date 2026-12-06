@@ -46,21 +46,12 @@ void ws2812_init(void)
     ws2812_refresh();
 }
 
-void ws2812_set(uint8_t group, uint8_t index, uint8_t rgb[3])
+void ws2812_set(uint8_t number, uint8_t rgb[3])
 {
-    uint8_t pixel;
-
-    if (group == WS2812_GROUP_IN) {
-        if (index >= WS2812_IN_COUNT)
-            return;
-        pixel = 4 - index;
-    } else if (group == WS2812_GROUP_OUT) {
-        if (index >= WS2812_OUT_COUNT)
-            return;
-        pixel = WS2812_IN_COUNT + index;
-    } else {
+    if (number < 1 || number > WS2812_COUNT)
         return;
-    }
+    /* 输入组物理反序（丝印 5 4 3 2 1），输出组顺延 */
+    uint8_t pixel = number <= 5 ? 5 - number : number - 1;
 
     pixels[pixel][0] = rgb[0];
     pixels[pixel][1] = rgb[1];

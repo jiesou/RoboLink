@@ -109,11 +109,7 @@ static void led_show(uint8_t number, uint8_t red, uint8_t green, uint8_t blue)
                       (uint8_t)(blue * led_brightness / 255)};
     if (memcmp(shown_rgb[number], rgb, 3) == 0) return;
     memcpy(shown_rgb[number], rgb, 3);
-    if (number <= 5) {
-        ws2812_set(WS2812_GROUP_IN, number - 1, rgb);
-    } else {
-        ws2812_set(WS2812_GROUP_OUT, number - 6, rgb);
-    }
+    ws2812_set(number, rgb);
 }
 
 /* 空闲流光：绿色光点沿语义编号 1-9 循环旅行，三角衰减，峰值低于常亮语义 */
