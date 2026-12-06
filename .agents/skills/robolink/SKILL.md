@@ -14,8 +14,8 @@ echo '{"jsonrpc":"2.0","id":1,"method":"channel_measure","params":{"channel":0}}
 - 一次调用一行请求，stdout 一行 JSON-RPC 2.0 响应（`result` 或 `error{code,message}`），脚本退出即释放串口，状态全在固件里。
 - 设备默认自动找 `/dev/serial/by-id/usb-RoboLink_*`；多板固定用环境变量 `ROBOLINK_DEVICE` 指明。
 - 人眼冒烟：在 tio 里粘一行同样的 JSON-RPC 请求，固件直接回一行。
-- `channel` 编号统一 1–4 对应 CH0–CH3；0=全部 只用于 `channel_status`/`channel_measure`。
-- `wait_input` 的 `input` 是 0–4 对应 X0–X4；`led_set`/`led_auto` 的 `index` 是 1–9 语义编号（1–5=X0–X4，6–9=CH0–CH3）。
+- 编号对照（最易开错路，先看这张表）：RPC 的 `channel` 参数是 **1–4，对应板上丝印 CH0–CH3**（如 `channel:2` = CH1）；0=全部 只用于 `channel_status`/`channel_measure`。通道对象回包同时带 `channel`(1-4) 和 `label`("CH0"–"CH3")，上电前靠 `label` 自证没开错路。
+- `wait_input` 的 `input` 是 **0–4，对应 X0–X4**（0 基，与 channel 的 1 基不同，别混）；`led_set`/`led_auto` 的 `index` 是 **1–9 语义编号**（1–5=X0–X4，6–9=CH0–CH3）。
 
 ## 工具表
 
@@ -23,8 +23,8 @@ echo '{"jsonrpc":"2.0","id":1,"method":"channel_measure","params":{"channel":0}}
 |---|---|---|
 | `robolink_info` | 无 | `{"jsonrpc":"2.0","id":1,"method":"robolink_info"}` |
 | `channel_status` | `channel`，0=全部 | `{"jsonrpc":"2.0","id":1,"method":"channel_status","params":{"channel":0}}` |
-| `channel_control` | `channel`(1-4)，`action`=`on`/`off` | `{"jsonrpc":"2.0","id":1,"method":"channel_control","params":{"channel":1,"action":"on"}}` |
-| `channel_pulse` | `channel`(1-4)，`duration_ms` 默认500（50–10000） | `{"jsonrpc":"2.0","id":1,"method":"channel_pulse","params":{"channel":3,"duration_ms":500}}` |
+| `channel_control` | `channel`(1-4，如 `2`=CH1)，`action`=`on`/`off` | `{"jsonrpc":"2.0","id":1,"method":"channel_control","params":{"channel":2,"action":"on"}}` |
+| `channel_pulse` | `channel`(1-4)，`duration_ms` 默认500（50–10000）；**异步**：立即返回 `on:true`，到期固件自己关断 | `{"jsonrpc":"2.0","id":1,"method":"channel_pulse","params":{"channel":3,"duration_ms":500}}` |
 | `power_cycle` | `channel`(1-4)，`off_ms` 默认1000 | `{"jsonrpc":"2.0","id":1,"method":"power_cycle","params":{"channel":4,"off_ms":1000}}` |
 | `channel_measure` | `channel`，0=全部 | `{"jsonrpc":"2.0","id":1,"method":"channel_measure","params":{"channel":0}}` |
 | `channel_protect` | `channel`(1-4)，`max_current_ma`，0=取消 | `{"jsonrpc":"2.0","id":1,"method":"channel_protect","params":{"channel":1,"max_current_ma":500}}` |
@@ -38,7 +38,30 @@ echo '{"jsonrpc":"2.0","id":1,"method":"channel_measure","params":{"channel":0}}
 | `self_test` | 无 | `{"jsonrpc":"2.0","id":1,"method":"self_test"}` |
 | `device_reboot` | 无 | `{"jsonrpc":"2.0","id":1,"method":"device_reboot"}` |
 
-返回字段：通道对象含 `channel`(1-4)、`on`、`fault`、`protect_ma`、`bus_mv`、`current_ma`、`power_mw`、`present`（INA226 在线）；`inputs_read` 返回 `x0`–`x3` 电平和 `x4_mv`。
+返回字段：通道对象含 `channel`(1-4)、`label`("CH0"–"CH3" 丝印标签)、`on`、`fault`、`protect_ma`、`bus_mv`、`current_ma`、`power_mw`、`present`（INA226 在线）；`inputs_read` 返回 `x0`–`x3` 电平和 `x4_mv`。`robolink_info` 的 `ina226` 是期望地址十进制数组 `[64,65,66,67]`，是否真在线看 `present[]`。
+
+## 状态语义（易误读，必读）
+
+- `channel_pulse` 异步：回包 `on:true` 且带 `duration_ms`，固件计时到期自动关；回包后立刻测流测的是通电窗口内数值。
+- `self_test`：逐路开→测→关，**测完恢复到测前开关状态**；结果 `pass`=四路 INA 全在线，`missing` 是缺颗的 `channel` 编号数组，每路行内带 `pass`，`base` 是测前底电流。`pass:false` 不是 error，rc 仍为 0，看 `missing`/`pass` 字段定性。
+- `power_cycle` 保留 `protect_ma`；`device_reboot` 不保留：重启后四路全关、`protect_ma` 清零，**复位后上电前必须重新 `channel_protect`**。
+- `wait_input`：目标电平已满足时立即返回 `matched:true`；超时是正常返回 `{matched:false, inputs:<最后一次值>}`，不是 error。X4(input=4) 以 `x4_mv > 3300` 判高。
+- `present:false` = 该路 INA226 没探到（缺颗/地址绑带问题）：`bus_mv/current_ma` 恒 0 不可信，但继电器仍可开关；四路预期全在线，出现 false 先按硬件缺颗处理、继续流程但别信测流。
+- `channel_measure` 开着通道却 `bus_mv:0` 时，优先查 COM 跳线档位（在 0V 档/未供电母线就是 0），再怀疑没接负载。
+
+## 错误码
+
+| code | 含义 |
+|---|---|
+| -32700 | 请求不是合法 JSON（脚本本地产生，id=null） |
+| -32600 | 不是合法 JSON-RPC 2.0 请求（缺 method 或 jsonrpc 不为 "2.0"） |
+| -32601 | 方法不存在（固件方法以工具表为准；`led_effect`/`led_brightness` 未实现也在此列） |
+| -32602 | 参数非法（如 channel 不在 1-4、action 不是 on/off、duration_ms 越界） |
+| -32603 | 脚本本地失败：找不到设备、串口被占用、等固件应答超时、固件回包不是 JSON |
+
+## device_reboot 后恢复
+
+回包只有 `{"rebooting":true}`，随后 USB 断开重枚举。恢复顺序：等 `lsusb` 出现 `0483:5740` → 确认 `/dev/serial/by-id/usb-RoboLink_*` 有新节点（刚枚举时打开可能 `Permission denied`，等 2 秒重试一次）→ `robolink_info` 成功即恢复；此时四路全关、保护限值已清零，按闭环流程重设保护再上电。
 
 ## 安全红线
 
@@ -54,4 +77,5 @@ echo '{"jsonrpc":"2.0","id":1,"method":"channel_measure","params":{"channel":0}}
 2. `channel_protect` 按预期负载电流设限值。
 3. `channel_control on` 上电 → 等 300ms → `channel_measure` 判负载：有流=绿灯正常、≈0=琥珀（没接负载/没供电/跳线在 0V 档）、母线 >6V=紫灯高压警告。
 4. 异常先 `channel_status` 看 `fault`，过流锁存用 `channel_clear_fault` 清除后再复测。
-5. 复位验证：`power_cycle` 看断前/断后电流差；整机自检用 `self_test`。
+5. 复位验证：`power_cycle` 看断前/断后电流差；整机自检用 `self_test`，看 `missing` 定性失败路。
+6. 收尾复核：`channel_status` 一次看清四路 `on`/`fault`/`label`，确认没有遗留通电通道；`device_reboot` 后保护清零，上电前务必重设。
