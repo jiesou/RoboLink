@@ -32,7 +32,6 @@ static uint32_t x4_mv;
 static uint8_t led_manual[10];
 static uint8_t led_manual_rgb[10][3];
 #define LED_BRIGHTNESS 64
-static uint8_t shown_rgb[10][3];
 
 static char resp[768];
 static char id_buf[32];
@@ -106,8 +105,6 @@ static void led_show(uint8_t number, uint8_t red, uint8_t green, uint8_t blue)
     uint8_t rgb[3] = {(uint8_t)(red * LED_BRIGHTNESS / 255),
                       (uint8_t)(green * LED_BRIGHTNESS / 255),
                       (uint8_t)(blue * LED_BRIGHTNESS / 255)};
-    if (memcmp(shown_rgb[number], rgb, 3) == 0) return;
-    memcpy(shown_rgb[number], rgb, 3);
     ws2812_set(number, rgb);
 }
 
