@@ -380,7 +380,7 @@ static void dispatch(char *line)
     } else if (token_is(method_index, "channel_protect")) {
         int32_t channel, limit;
         if (!rpc_channel_param(params, &channel)) return;
-        if (param_int(params, "max_current_ma", 0, &limit) < 0 || limit < 0) {
+        if (param_int(params, "max_current_ma", 0, &limit) != 1 || limit < 0) {
             send_error(-32602, "invalid params: max_current_ma");
             return;
         }
