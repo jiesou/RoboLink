@@ -49,7 +49,7 @@ echo '{"jsonrpc":"2.0","id":1,"method":"channel_measure","params":{"channel":0}}
 - `power_cycle` 保留 `protect_ma`；结束状态恢复测前状态：测前关→结束后关（`final_on:false`），测前开→保持开（`final_on` 按最终实测导出，窗口内跳闸则为 false）。测前关时仍会短暂通电一个测量窗口再关。`before`/`after` 都是单路通道对象，`after` 是通电窗口内测值。注意 `before` 测流本身可能触发保护跳闸锁存。
 - `device_reboot` 不保留：重启后四路全关、`protect_ma` 清零，**复位后上电前必须重新 `channel_protect`**。
 - `wait_input`：目标电平已满足时立即返回 `matched:true`；超时是正常返回 `{matched:false, inputs:<最后一次值>}`，不是 error。X4(input=4) 以 `x4_mv > 3300` 判高、`<= 3300` 判低，所以电压低且要 `level:false` 时会立即 matched。`inputs_read` 每次调用先刷新采样再回；`channel_status` 的测量字段是最后周期采样（约 100ms 开通道时/1s 全关时刷新），要新鲜值用 `channel_measure`。
-- `present:false` = 该路 INA226 没探到（缺颗/地址绑带问题）：`bus_mv/current_ma` 恒 0 不可信，但继电器仍可开关。当前这块板的已知基线：CH2/CH3 的 `present` 为 false（0x42/0x43 无应答，板级绑带问题未修），所以 `self_test` 预期 `pass:false`、`missing:[3,4]`，修板前别信 CH2/CH3 测流。
+- `present:false` = 该路 INA226 没探到（缺颗/地址绑带问题）：`bus_mv/current_ma` 恒 0 不可信，但继电器仍可开关。当前这块板的已知基线：CH2/CH3 的 `present` 为 false（0x42/0x43 无应答，板级绑带问题未修），所以 `self_test` 预期 `pass:false`、`missing:[3,4]`，修板前别信 CH2/CH3 测流。当前接法基线：四路通电时 `bus_mv` 恒 0、`current_ma` 恒 0（COM 跳线未把母线送到输出），所以不带载时测流无信息、保护也不会跳；空闲输入 X0–X3 为 `true`、X4 为 `0mV`。
 - `beep`/`play_tune` 都是**立即返回异步播放**：回包快于发声时长（beep 120ms 约 30–60ms 回包），紧接着的操作可能与发声重叠；再发一条曲调会打断前一条。
 - `led_effect`：回执只证明固件受理、灯的呈现只能人眼看（无效果回读）。到期自动清除回语义（被覆盖前若有手动色则恢复手动色）；同灯再发效果直接覆盖；故障红闪压住效果（清除故障后未到期效果继续）。
 - 输入空闲基线（本板实测）：X0–X3 空闲为 `true`，X4 空闲为 `0mV`；据此可预判 wait_input 应立即命中还是超时。
@@ -68,7 +68,18 @@ echo '{"jsonrpc":"2.0","id":1,"method":"channel_measure","params":{"channel":0}}
 
 ## device_reboot 后恢复
 
-回包只有 `{"rebooting":true}`，随后 USB 断开重枚举。恢复顺序：先等旧节点消失（`lsusb` 不见 `0483:5740` 或 by-id 节点消失，轮询上限 10 秒）→ 等新设备出现且 by-id 节点重现（刚枚举时打开可能 `Permission denied`，等 2 秒重试一次）→ `robolink_info` 成功且 `uptime_ms` 明显小于重启前（刚重启时应为几秒内）才算确实重启恢复，不能只凭 lsusb 一次见设备就认定新节点。恢复后四路全关、保护清零、亮度回默认 64，按闭环流程重设保护再上电。消失→重现要在同一次 shell 调用里轮询（跨工具调用会漏掉消失窗口），例如：`for i in $(seq 50); do lsusb 2>/dev/null | grep -q 0483:5740 || break; sleep 0.2; done; for i in $(seq 50); do lsusb 2>/dev/null | grep -q 0483:5740 && break; sleep 0.2; done`，随后 `robolink_info` 看 uptime。
+回包只有 `{"rebooting":true}`，随后 USB 断开重枚举。恢复要在**同一次 shell 调用**里做完（跨工具调用必然漏掉消失窗口、时延不可控），判据是 `uptime_ms` 相对重启前回落（不是绝对"几秒内"，记录重启前的值再比）：
+
+```sh
+echo '{"jsonrpc":"2.0","id":1,"method":"robolink_info"}' | python3 tools/robolink.py   # 记下重启前 uptime_ms
+echo '{"jsonrpc":"2.0","id":2,"method":"device_reboot"}' | python3 tools/robolink.py
+for i in $(seq 50); do lsusb 2>/dev/null | grep -q 0483:5740 || break; sleep 0.2; done   # 等消失（已消失则直接跳出）
+for i in $(seq 50); do lsusb 2>/dev/null | grep -q 0483:5740 && break; sleep 0.2; done   # 等重现（上限 10s）
+sleep 2
+echo '{"jsonrpc":"2.0","id":3,"method":"robolink_info"}' | python3 tools/robolink.py   # uptime 应远小于重启前值
+```
+
+刚枚举时打开串口可能 `Permission denied`，等 2 秒重试一次。消失窗口漏看没关系，以 uptime 回落为准。恢复后四路全关、保护清零、亮度回默认 64，按闭环流程重设保护再上电。
 
 ## 回包形状速查
 
@@ -78,6 +89,19 @@ echo '{"jsonrpc":"2.0","id":1,"method":"channel_measure","params":{"channel":0}}
 - `power_cycle`：`{channel, before, after, final_on}`；`self_test`：`{pass, missing, base, channels, final}`，其中 `channels` 是测试窗口内快照（测时 on:true），`final` 是恢复测前状态后的 `{channels:[...]}` 快照；`wait_input`：`{matched, inputs}`。
 - `led_set`：`{index, rgb}`；`led_auto`：只回 `{index}`（0=全部恢复语义）；`led_brightness`：`{brightness}`（0=全灭，语义与手动灯共用）。`led_effect`：`{index, effect, duration_ms}`；故障红闪优先于效果，`led_set` 清掉该灯效果，`led_auto` 清效果+手动。`beep`：`{duration_ms}`（钳后值）；`play_tune`：`{tune}`（参数名是 `name`，回包字段是 `tune`）。
 - `robolink_info`：`{fw_version, uptime_ms, led_brightness, channel_count, ina226, present, channels}`；当前亮度看此字段，重启后回到默认 64（不持久）。
+
+## 保护跳闸验证（需负载，单 shell 跑）
+
+前置：先确认 COM 跳线已把母线送到输出、且接了已知负载——`channel_measure` 能读到 `bus_mv>0` 才谈得上跳闸（空载电流 0 时限值再小也不会跳）。以 CH1（channel=2）、负载电流约 100mA 为例（限值设 50）：
+
+```sh
+echo '{"jsonrpc":"2.0","id":1,"method":"channel_protect","params":{"channel":2,"max_current_ma":50}}' | python3 tools/robolink.py
+echo '{"jsonrpc":"2.0","id":2,"method":"channel_control","params":{"channel":2,"action":"on"}}' | python3 tools/robolink.py; sleep 1
+echo '{"jsonrpc":"2.0","id":3,"method":"channel_status","params":{"channel":2}}' | python3 tools/robolink.py
+# 期望 ≤1 秒内 fault=true、on=false（ALERT 快路或 100ms 轮询后备）；再试上电应 -32602：
+echo '{"jsonrpc":"2.0","id":4,"method":"channel_control","params":{"channel":2,"action":"on"}}' | python3 tools/robolink.py
+echo '{"jsonrpc":"2.0","id":5,"method":"channel_clear_fault","params":{"channel":2}}' | python3 tools/robolink.py
+```
 
 ## led_effect 回归序列（可直接照跑）
 
