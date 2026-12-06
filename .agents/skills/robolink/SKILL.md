@@ -49,7 +49,7 @@ echo '{"jsonrpc":"2.0","id":1,"method":"channel_measure","params":{"channel":0}}
 - `power_cycle` 保留 `protect_ma`；结束状态恢复测前状态：测前关→结束后关（`final_on:false`），测前开→保持开（`final_on` 按最终实测导出，窗口内跳闸则为 false）。测前关时仍会短暂通电一个测量窗口再关。`before`/`after` 都是单路通道对象，`after` 是通电窗口内测值。注意 `before` 测流本身可能触发保护跳闸锁存。
 - `device_reboot` 不保留：重启后四路全关、`protect_ma` 清零，**复位后上电前必须重新 `channel_protect`**。
 - `wait_input`：目标电平已满足时立即返回 `matched:true`；超时是正常返回 `{matched:false, inputs:<最后一次值>}`，不是 error。X4(input=4) 以 `x4_mv > 3300` 判高、`<= 3300` 判低，所以电压低且要 `level:false` 时会立即 matched。`inputs_read` 每次调用先刷新采样再回；`channel_status` 的测量字段是最后周期采样（约 100ms 开通道时/1s 全关时刷新），要新鲜值用 `channel_measure`。
-- `present:false` = 该路 INA226 没探到（缺颗/地址绑带问题）：`bus_mv/current_ma` 恒 0 不可信，但继电器仍可开关。当前这块板的已知基线：CH2/CH3 的 `present` 为 false（0x42/0x43 无应答，板级绑带问题未修），所以 `self_test` 预期 `pass:false`、`missing:[3,4]`，修板前别信 CH2/CH3 测流。当前接法基线：四路通电时 `bus_mv` 恒 0、`current_ma` 恒 0（COM 跳线未把母线送到输出），所以不带载时测流无信息、保护也不会跳；空闲输入 X0–X3 为 `true`、X4 为 `0mV`。
+- `present:false` = 该路 INA226 没探到（缺颗/地址绑带问题）：`bus_mv/current_ma` 恒 0 不可信，但继电器仍可开关。当前这块板的已知基线：CH2/CH3 的 `present` 为 false（0x42/0x43 无应答，板级绑带问题未修），所以 `self_test` 预期 `pass:false`、`missing:[3,4]`，修板前别信 CH2/CH3 测流。当前接法基线：四路通电时 `bus_mv` 恒 0、`current_ma` 恒 0（COM 跳线未把母线送到输出），所以不带载时测流无信息、保护也不会跳。
 - `beep`/`play_tune` 都是**立即返回异步播放**：回包快于发声时长（beep 120ms 约 30–60ms 回包），紧接着的操作可能与发声重叠；再发一条曲调会打断前一条。
 - `led_effect`：回执只证明固件受理、灯的呈现只能人眼看（无效果回读）。到期自动清除回语义（被覆盖前若有手动色则恢复手动色）；同灯再发效果直接覆盖；故障红闪压住效果（清除故障后未到期效果继续）。
 - 输入空闲基线（本板实测）：X0–X3 空闲为 `true`，X4 空闲为 `0mV`；据此可预判 wait_input 应立即命中还是超时。
