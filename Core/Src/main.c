@@ -43,7 +43,6 @@
 
 /* Private variables ---------------------------------------------------------*/
 I2C_HandleTypeDef hi2c2;
-I2C_HandleTypeDef *ina226_i2c_bus = &hi2c2;
 
 UART_HandleTypeDef huart1;
 
