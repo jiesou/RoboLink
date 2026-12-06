@@ -259,9 +259,9 @@ static int param_string(int params, const char *name, char *buf, size_t size)
 static void add_channel_object(uint8_t channel)
 {
     ina226_sample_t *sample = &ina226_samples[channel];
-    resp_add("{\"channel\":%u,\"on\":%s,\"fault\":%s,\"protect_ma\":%ld,"
+    resp_add("{\"channel\":%u,\"label\":\"CH%u\",\"on\":%s,\"fault\":%s,\"protect_ma\":%ld,"
              "\"bus_mv\":%lu,\"current_ma\":%ld,\"power_mw\":%lu,\"present\":%s}",
-             channel + 1, channels[channel].on ? "true" : "false",
+             channel + 1, channel, channels[channel].on ? "true" : "false",
              channels[channel].fault ? "true" : "false",
              (long)channels[channel].protect_ma, (unsigned long)sample->bus_mv,
              (long)sample->current_ma, (unsigned long)sample->power_mw,
