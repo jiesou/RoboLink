@@ -174,7 +174,8 @@ def self_test(link, params):
             link.call("channel_control", {"channel": index + 1, "action": "on"})
     passed = not missing
     link.call("play_tune", {"name": "tada" if passed else "warn"}, timeout=2.0)
-    return {"pass": passed, "missing": missing, "base": base, "channels": rows}
+    final = link.call("channel_status", {"channel": 0})
+    return {"pass": passed, "missing": missing, "base": base, "channels": rows, "final": final}
 
 
 def main():
