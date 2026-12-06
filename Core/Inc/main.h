@@ -85,6 +85,10 @@ void Error_Handler(void);
 #define X0_IN_GPIO_Port GPIOB
 #define WS2812_DIN_Pin GPIO_PIN_8
 #define WS2812_DIN_GPIO_Port GPIOB
+#define CH3_EN_Pin GPIO_PIN_0
+#define CH3_EN_GPIO_Port GPIOB
+#define BUZZER_Pin GPIO_PIN_1
+#define BUZZER_GPIO_Port GPIOB
 
 /* USER CODE BEGIN Private defines */
 
