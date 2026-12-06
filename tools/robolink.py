@@ -10,9 +10,13 @@ import time
 import tty
 
 
+def dumps(obj):
+    return json.dumps(obj, separators=(",", ":"))
+
+
 def print_error(request_id, code, message):
-    print(json.dumps({"jsonrpc": "2.0", "id": request_id,
-                      "error": {"code": code, "message": message}}))
+    print(dumps({"jsonrpc": "2.0", "id": request_id,
+                 "error": {"code": code, "message": message}}))
 
 
 class RpcError(Exception):
@@ -45,7 +49,7 @@ class Link:
         request = {"jsonrpc": "2.0", "id": self.next_id, "method": method}
         if params is not None:
             request["params"] = params
-        line = json.dumps(request).encode() + b"\n"
+        line = dumps(request).encode() + b"\n"
         os.write(self.fd, line)
         response = self.read_line(timeout)
         try:
@@ -119,20 +123,27 @@ def wait_input(link, params):
 
 
 def self_test(link, params):
+    status = link.call("channel_status", {"channel": 0})
+    was_on = [item.get("on", False) for item in status.get("channels", [])]
     base = link.call("channel_measure", {"channel": 0})
     rows = []
-    passed = all(item.get("present") for item in base.get("channels", []))
+    missing = []
     for channel in (1, 2, 3, 4):
         link.call("channel_control", {"channel": channel, "action": "on"})
         time.sleep(0.2)
         row = link.call("channel_measure", {"channel": channel})
         link.call("channel_control", {"channel": channel, "action": "off"})
         time.sleep(0.1)
-        if not row.get("present"):
-            passed = False
+        row = {**row, "pass": bool(row.get("present"))}
+        if not row["pass"]:
+            missing.append(channel)
         rows.append(row)
+    for index, on in enumerate(was_on):
+        if on:
+            link.call("channel_control", {"channel": index + 1, "action": "on"})
+    passed = not missing
     link.call("play_tune", {"name": "tada" if passed else "warn"}, timeout=2.0)
-    return {"pass": passed, "base": base, "channels": rows}
+    return {"pass": passed, "missing": missing, "base": base, "channels": rows}
 
 
 def main():
@@ -166,10 +177,10 @@ def main():
         link = Link(path)
         if method in composites:
             result = composites[method](link, params)
-            print(json.dumps({"jsonrpc": "2.0", "id": request_id, "result": result}))
+            print(dumps({"jsonrpc": "2.0", "id": request_id, "result": result}))
         else:
             # 透传原始请求，固件响应原样打印
-            os.write(link.fd, (json.dumps(request) + "\n").encode())
+            os.write(link.fd, (dumps(request) + "\n").encode())
             print(link.read_line(5.0).decode(errors="replace"))
     except RpcError as error:
         print_error(request_id, error.code, error.message)
