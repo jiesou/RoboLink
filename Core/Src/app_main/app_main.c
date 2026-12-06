@@ -310,8 +310,8 @@ static void dispatch(char *line)
 
     if (token_is(method_index, "robolink_info")) {
         resp_reset();
-        resp_add("\"result\":{\"fw_version\":\"%s\",\"uptime_ms\":%lu,\"channel_count\":4,\"ina226\":[64,65,66,67],\"present\":[%s,%s,%s,%s],\"channels\":[",
-                 FW_VERSION, (unsigned long)HAL_GetTick(),
+        resp_add("\"result\":{\"fw_version\":\"%s\",\"uptime_ms\":%lu,\"led_brightness\":%u,\"channel_count\":4,\"ina226\":[64,65,66,67],\"present\":[%s,%s,%s,%s],\"channels\":[",
+                 FW_VERSION, (unsigned long)HAL_GetTick(), led_brightness,
                  ina226_samples[0].address ? "true" : "false",
                  ina226_samples[1].address ? "true" : "false",
                  ina226_samples[2].address ? "true" : "false",
