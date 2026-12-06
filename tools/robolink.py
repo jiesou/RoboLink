@@ -76,15 +76,10 @@ class Link:
         raise RpcError(-32603, "timeout waiting for response")
 
 
-def channel_param(params, allow_all=False):
-    channel = params.get("channel", 0 if allow_all else None)
-    if not isinstance(channel, int) or channel < (0 if allow_all else 1) or channel > 4:
-        raise RpcError(-32602, "invalid params: channel")
-    return channel
-
-
 def power_cycle(link, params):
-    channel = channel_param(params)
+    channel = params.get("channel")
+    if not isinstance(channel, int) or channel < 1 or channel > 4:
+        raise RpcError(-32602, "invalid params: channel")
     off_ms = params.get("off_ms", 1000)
     if not isinstance(off_ms, int) or off_ms < 0 or off_ms > 60000:
         raise RpcError(-32602, "invalid params: off_ms")
@@ -123,7 +118,7 @@ def wait_input(link, params):
     return {"matched": matched, "inputs": inputs}
 
 
-def self_test(link):
+def self_test(link, params):
     base = link.call("channel_measure", {"channel": 0})
     rows = []
     passed = all(item.get("present") for item in base.get("channels", []))
@@ -157,7 +152,7 @@ def main():
         return
 
     composites = {"power_cycle": power_cycle, "wait_input": wait_input,
-                  "self_test": lambda link, p: self_test(link)}
+                  "self_test": self_test}
     path = os.environ.get("ROBOLINK_DEVICE")
     if not path:
         ports = sorted(glob.glob("/dev/serial/by-id/usb-RoboLink_*"))
