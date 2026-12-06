@@ -118,7 +118,7 @@ def main():
     try:
         link = LockedLink(robolink.Link(path))
     except robolink.RpcError as error:
-        print(f"cannot open device: {error.message}", file=sys.stderr)
+        print(error.message, file=sys.stderr)
         return 1
     host = os.environ.get("ROBOLINK_MODBUS_HOST", "0.0.0.0")
     port = int(os.environ.get("ROBOLINK_MODBUS_PORT", "502"))

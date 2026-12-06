@@ -28,7 +28,7 @@ def main():
     try:
         link = robolink.Link(path)
     except robolink.RpcError as error:
-        print(f"cannot open device: {error.message}")
+        print(error.message)
         return 1
     try:
         previous = bool(link.call("inputs_read", {}).get("x0"))
