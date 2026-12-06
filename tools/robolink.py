@@ -146,8 +146,11 @@ def self_test(link, params):
         if not row["pass"]:
             missing.append(channel)
         rows.append(row)
+    base_channels = base.get("channels", [])
     for index, on in enumerate(was_on):
-        if on:
+        faulted = (index < len(base_channels) and base_channels[index].get("fault")) \
+            or (index < len(rows) and rows[index].get("fault"))
+        if on and not faulted:
             link.call("channel_control", {"channel": index + 1, "action": "on"})
     passed = not missing
     link.call("play_tune", {"name": "tada" if passed else "warn"}, timeout=2.0)
