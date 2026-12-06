@@ -71,15 +71,17 @@ echo '{"jsonrpc":"2.0","id":1,"method":"channel_measure","params":{"channel":0}}
 回包只有 `{"rebooting":true}`，随后 USB 断开重枚举。恢复要在**同一次 shell 调用**里做完（跨工具调用必然漏掉消失窗口、时延不可控），判据是 `uptime_ms` 相对重启前回落（不是绝对"几秒内"，记录重启前的值再比）：
 
 ```sh
-echo '{"jsonrpc":"2.0","id":1,"method":"robolink_info"}' | python3 tools/robolink.py   # 记下重启前 uptime_ms
+pre=$(echo '{"jsonrpc":"2.0","id":1,"method":"robolink_info"}' | python3 tools/robolink.py | grep -o '"uptime_ms":[0-9]*' | cut -d: -f2)
 echo '{"jsonrpc":"2.0","id":2,"method":"device_reboot"}' | python3 tools/robolink.py
-for i in $(seq 50); do lsusb 2>/dev/null | grep -q 0483:5740 || break; sleep 0.2; done   # 等消失（已消失则直接跳出）
-for i in $(seq 50); do lsusb 2>/dev/null | grep -q 0483:5740 && break; sleep 0.2; done   # 等重现（上限 10s）
+for i in $(seq 50); do lsusb 2>/dev/null | grep -q 0483:5740 || break; sleep 0.2; done
+for i in $(seq 50); do lsusb 2>/dev/null | grep -q 0483:5740 && break; sleep 0.2; done
 sleep 2
-echo '{"jsonrpc":"2.0","id":3,"method":"robolink_info"}' | python3 tools/robolink.py   # uptime 应远小于重启前值
+for i in $(seq 10); do out=$(echo '{"jsonrpc":"2.0","id":3,"method":"robolink_info"}' | python3 tools/robolink.py); echo "$out" | grep -q '"result"' && break; sleep 1; done
+post=$(echo "$out" | grep -o '"uptime_ms":[0-9]*' | cut -d: -f2)
+echo "uptime before=$pre after=$post"
 ```
 
-刚枚举时打开串口可能 `Permission denied`，等 2 秒重试一次。消失窗口漏看没关系，以 uptime 回落为准。恢复后四路全关、保护清零、亮度回默认 64，按闭环流程重设保护再上电。
+刚枚举时打开串口可能 `Permission denied`，片段里已含 info 重试循环（最多约 10 秒）；消失窗口漏看没关系，以 uptime 回落为准。若循环耗尽仍失败，不要再发 `device_reboot`，等 10 秒后单发一次 `robolink_info`。恢复后四路全关、保护清零、亮度回默认 64，按闭环流程重设保护再上电。
 
 ## 回包形状速查
 
@@ -95,12 +97,18 @@ echo '{"jsonrpc":"2.0","id":3,"method":"robolink_info"}' | python3 tools/robolin
 前置：先确认 COM 跳线已把母线送到输出、且接了已知负载——`channel_measure` 能读到 `bus_mv>0` 才谈得上跳闸（空载电流 0 时限值再小也不会跳）。以 CH1（channel=2）、负载电流约 100mA 为例（限值设 50）：
 
 ```sh
-echo '{"jsonrpc":"2.0","id":1,"method":"channel_protect","params":{"channel":2,"max_current_ma":50}}' | python3 tools/robolink.py
-echo '{"jsonrpc":"2.0","id":2,"method":"channel_control","params":{"channel":2,"action":"on"}}' | python3 tools/robolink.py; sleep 1
-echo '{"jsonrpc":"2.0","id":3,"method":"channel_status","params":{"channel":2}}' | python3 tools/robolink.py
-# 期望 ≤1 秒内 fault=true、on=false（ALERT 快路或 100ms 轮询后备）；再试上电应 -32602：
-echo '{"jsonrpc":"2.0","id":4,"method":"channel_control","params":{"channel":2,"action":"on"}}' | python3 tools/robolink.py
-echo '{"jsonrpc":"2.0","id":5,"method":"channel_clear_fault","params":{"channel":2}}' | python3 tools/robolink.py
+# 前置：先测母线。bus_mv=0 说明 COM 未供电到输出，先改跳线/接线，不要继续
+echo '{"jsonrpc":"2.0","id":1,"method":"channel_measure","params":{"channel":2}}' | python3 tools/robolink.py
+echo '{"jsonrpc":"2.0","id":2,"method":"channel_protect","params":{"channel":2,"max_current_ma":50}}' | python3 tools/robolink.py
+echo '{"jsonrpc":"2.0","id":3,"method":"channel_control","params":{"channel":2,"action":"on"}}' | python3 tools/robolink.py; sleep 1
+echo '{"jsonrpc":"2.0","id":4,"method":"channel_status","params":{"channel":2}}' | python3 tools/robolink.py
+# 有负载过限时期望 fault=true/on=false，下面这发回 -32602；空载不会跳闸、on 仍成功，就回头查母线/负载
+echo '{"jsonrpc":"2.0","id":5,"method":"channel_control","params":{"channel":2,"action":"on"}}' | python3 tools/robolink.py
+echo '{"jsonrpc":"2.0","id":6,"method":"channel_clear_fault","params":{"channel":2}}' | python3 tools/robolink.py
+# 收尾（照抄闭环）
+echo '{"jsonrpc":"2.0","id":7,"method":"channel_control","params":{"channel":2,"action":"off"}}' | python3 tools/robolink.py
+echo '{"jsonrpc":"2.0","id":8,"method":"channel_protect","params":{"channel":2,"max_current_ma":0}}' | python3 tools/robolink.py
+echo '{"jsonrpc":"2.0","id":9,"method":"channel_status","params":{"channel":0}}' | python3 tools/robolink.py
 ```
 
 ## led_effect 回归序列（可直接照跑）
