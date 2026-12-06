@@ -584,7 +584,7 @@ static void dispatch(char *line)
             led_effect_end[index] = end;
         }
         resp_reset();
-        resp_add("\"result\":{\"index\":%ld,\"effect\":\"%s\"}}", (long)index, effect);
+        resp_add("\"result\":{\"index\":%ld,\"effect\":\"%s\",\"duration_ms\":%ld}}", (long)index, effect, (long)duration);
         resp_finish();
     } else if (token_is(method_index, "led_brightness") || token_is(method_index, "led.brightness")) {
         int32_t brightness;
