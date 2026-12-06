@@ -115,6 +115,17 @@ static void led_show(uint8_t number, uint8_t red, uint8_t green, uint8_t blue)
     }
 }
 
+/* 空闲流光：绿色光点沿语义编号 1-9 循环旅行，三角衰减，峰值低于常亮语义 */
+static uint8_t idle_green(uint8_t number, uint32_t now)
+{
+    uint32_t head = (now % 1800U) * 144U / 1800U;
+    int32_t dist = (int32_t)((number - 1) * 16) - (int32_t)head;
+    if (dist < 0) dist = -dist;
+    if (dist > 72) dist = 144 - dist;
+    if (dist >= 48) return 0;
+    return (uint8_t)((255 - dist * 255 / 48) * 96 / 255);
+}
+
 static void led_refresh(uint32_t now)
 {
     if (now < 1000) {
@@ -128,13 +139,17 @@ static void led_refresh(uint32_t now)
     for (uint8_t i = 0; i < 4; ++i) {
         if (!led_manual[i + 1]) {
             if (input_level[i]) led_show(i + 1, 0, 255, 0);
-            else led_show(i + 1, 0, 0, 0);
+            else led_show(i + 1, 0, idle_green(i + 1, now), 0);
         }
     }
     if (!led_manual[5]) {
-        uint32_t level = x4_mv * 255 / 36000;
-        if (level > 255) level = 255;
-        led_show(5, 0, (uint8_t)level, (uint8_t)level);
+        if (x4_mv == 0) {
+            led_show(5, 0, idle_green(5, now), 0);
+        } else {
+            uint32_t level = x4_mv * 255 / 36000;
+            if (level > 255) level = 255;
+            led_show(5, 0, (uint8_t)level, (uint8_t)level);
+        }
     }
     for (uint8_t channel = 0; channel < 4; ++channel) {
         uint8_t number = channel + 6;
@@ -147,7 +162,7 @@ static void led_refresh(uint32_t now)
             uint32_t level = (phase < 1000 ? phase : 2000 - phase) * 255 / 1000;
             led_show(number, 0, 0, (uint8_t)level);
         } else if (!channels[channel].on) {
-            led_show(number, 0, 0, 0);
+            led_show(number, 0, idle_green(number, now), 0);
         } else if (ina226_samples[channel].bus_mv > 6000) {
             led_show(number, 255, 0, 255);
         } else if (ina226_samples[channel].current_ma >= 5) {
