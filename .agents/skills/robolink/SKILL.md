@@ -49,6 +49,9 @@ echo '{"jsonrpc":"2.0","id":1,"method":"channel_measure","params":{"channel":0}}
 - `device_reboot` 不保留：重启后四路全关、`protect_ma` 清零，**复位后上电前必须重新 `channel_protect`**。
 - `wait_input`：目标电平已满足时立即返回 `matched:true`；超时是正常返回 `{matched:false, inputs:<最后一次值>}`，不是 error。X4(input=4) 以 `x4_mv > 3300` 判高、`<= 3300` 判低，所以电压低且要 `level:false` 时会立即 matched。`inputs_read` 每次调用先刷新采样再回；`channel_status` 的测量字段是最后周期采样（约 100ms 开通道时/1s 全关时刷新），要新鲜值用 `channel_measure`。
 - `present:false` = 该路 INA226 没探到（缺颗/地址绑带问题）：`bus_mv/current_ma` 恒 0 不可信，但继电器仍可开关。当前这块板的已知基线：CH2/CH3 的 `present` 为 false（0x42/0x43 无应答，板级绑带问题未修），所以 `self_test` 预期 `pass:false`、`missing:[3,4]`，修板前别信 CH2/CH3 测流。
+- `beep`/`play_tune` 都是**立即返回异步播放**：回包快于发声时长（beep 120ms 约 30–60ms 回包），紧接着的操作可能与发声重叠；再发一条曲调会打断前一条。
+- 输入空闲基线（本板实测）：X0–X3 空闲为 `true`，X4 空闲为 `0mV`；据此可预判 wait_input 应立即命中还是超时。
+- 验 `power_cycle` 保持开：先 `channel_control on` 再跑 `power_cycle`，结束应 `final_on:true`；测前关则结束关，不要拿 off 起步当保持开失败。
 - `channel_measure` 开着通道却 `bus_mv:0` 时，优先查 COM 跳线档位（在 0V 档/未供电母线就是 0），再怀疑没接负载。
 
 ## 错误码
@@ -57,22 +60,22 @@ echo '{"jsonrpc":"2.0","id":1,"method":"channel_measure","params":{"channel":0}}
 |---|---|
 | -32700 | 请求不是合法 JSON（脚本本地或 tio 直发时固件产生，id=null） |
 | -32600 | 不是合法 JSON-RPC 2.0 请求（缺 method 或 jsonrpc 不为 "2.0"） |
-| -32601 | 方法不存在（固件方法以工具表为准；`led_effect`/`led_brightness` 未实现也在此列） |
+| -32601 | 方法不存在（固件方法以工具表为准；`led_effect` 未实现也在此列） |
 | -32602 | 参数非法（如 channel 不在 1-4、action 不是 on/off、pulse 的 duration_ms 越界、protect 缺 max_current_ma、fault 锁存期 on/pulse） |
 | -32603 | 脚本本地失败：找不到设备、串口被占用、等固件应答超时、固件回包不是 JSON |
 
 ## device_reboot 后恢复
 
-回包只有 `{"rebooting":true}`，随后 USB 断开重枚举。恢复顺序：先等旧节点消失（`lsusb` 不见 `0483:5740` 或 by-id 节点消失，轮询上限 10 秒）→ 等新设备出现且 by-id 节点重现（刚枚举时打开可能 `Permission denied`，等 2 秒重试一次）→ `robolink_info` 成功且 `uptime_ms` 明显小于重启前（刚重启时应为几秒内）才算确实重启恢复，不能只凭 lsusb 一次见设备就认定新节点。恢复后四路全关、保护清零，按闭环流程重设保护再上电。
+回包只有 `{"rebooting":true}`，随后 USB 断开重枚举。恢复顺序：先等旧节点消失（`lsusb` 不见 `0483:5740` 或 by-id 节点消失，轮询上限 10 秒）→ 等新设备出现且 by-id 节点重现（刚枚举时打开可能 `Permission denied`，等 2 秒重试一次）→ `robolink_info` 成功且 `uptime_ms` 明显小于重启前（刚重启时应为几秒内）才算确实重启恢复，不能只凭 lsusb 一次见设备就认定新节点。恢复后四路全关、保护清零、亮度回默认 64，按闭环流程重设保护再上电。消失→重现要在同一次 shell 调用里轮询（跨工具调用会漏掉消失窗口），例如：`for i in $(seq 50); do lsusb 2>/dev/null | grep -q 0483:5740 || break; sleep 0.2; done; for i in $(seq 50); do lsusb 2>/dev/null | grep -q 0483:5740 && break; sleep 0.2; done`，随后 `robolink_info` 看 uptime。
 
 ## 回包形状速查
 
 - `channel_status`/`channel_measure`：`channel=1-4` 返回通道对象本身；`channel=0` 返回 `{"channels":[...]}`。
 - `channel_control`/`channel_protect`/`channel_clear_fault`：返回单路通道对象复核状态。
 - `channel_pulse`：通道对象加 `duration_ms` 字段（异步，见状态语义）。
-- `power_cycle`：`{channel, before, after, final_on}`；`self_test`：`{pass, missing, base, channels}`；`wait_input`：`{matched, inputs}`。
+- `power_cycle`：`{channel, before, after, final_on}`；`self_test`：`{pass, missing, base, channels, final}`，其中 `channels` 是测试窗口内快照（测时 on:true），`final` 是恢复测前状态后的 `{channels:[...]}` 快照；`wait_input`：`{matched, inputs}`。
 - `led_set`：`{index, rgb}`；`led_auto`：只回 `{index}`（0=全部恢复语义）；`led_brightness`：`{brightness}`（0=全灭，语义与手动灯共用）。`beep`：`{duration_ms}`（钳后值）；`play_tune`：`{tune}`（参数名是 `name`，回包字段是 `tune`）。
-- `robolink_info`：`{fw_version, uptime_ms, channel_count, ina226, present, channels}`。
+- `robolink_info`：`{fw_version, uptime_ms, led_brightness, channel_count, ina226, present, channels}`；当前亮度看此字段，重启后回到默认 64（不持久）。
 
 ## 安全红线
 
