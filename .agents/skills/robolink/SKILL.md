@@ -76,12 +76,12 @@ echo '{"jsonrpc":"2.0","id":2,"method":"device_reboot"}' | python3 tools/robolin
 for i in $(seq 50); do lsusb 2>/dev/null | grep -q 0483:5740 || break; sleep 0.2; done
 for i in $(seq 50); do lsusb 2>/dev/null | grep -q 0483:5740 && break; sleep 0.2; done
 sleep 2
-for i in $(seq 10); do out=$(echo '{"jsonrpc":"2.0","id":3,"method":"robolink_info"}' | python3 tools/robolink.py); echo "$out" | grep -q '"result"' && break; sleep 1; done
+for i in $(seq 20); do out=$(echo '{"jsonrpc":"2.0","id":3,"method":"robolink_info"}' | python3 tools/robolink.py); echo "$out"; echo "$out" | grep -q '"result"' && break; sleep 1; done
 post=$(echo "$out" | grep -o '"uptime_ms":[0-9]*' | cut -d: -f2)
 echo "uptime before=$pre after=$post"
 ```
 
-刚枚举时打开串口可能 `Permission denied`，片段里已含 info 重试循环（最多约 10 秒）；消失窗口漏看没关系，以 uptime 回落为准。若循环耗尽仍失败，不要再发 `device_reboot`，等 10 秒后单发一次 `robolink_info`。恢复后四路全关、保护清零、亮度回默认 64，按闭环流程重设保护再上电。
+刚枚举时打开串口可能 `Permission denied`，片段里已含 info 重试循环（20 次，约半分钟内必然通；逐次打印便于定位）；消失窗口漏看没关系，以 uptime 回落为准。若循环耗尽仍失败，不要再发 `device_reboot`，等 10 秒后单发一次 `robolink_info`。恢复后四路全关、保护清零、亮度回默认 64，按闭环流程重设保护再上电。
 
 ## 回包形状速查
 
