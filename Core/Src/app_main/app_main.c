@@ -98,6 +98,14 @@ static void read_inputs(void)
     x4_mv = (sum / 16) * 3300U * 21U / 4095U;
 }
 
+static void trip_channel(uint8_t channel)
+{
+    channel_set(channel, 0);
+    channels[channel].pulse_active = 0;
+    channels[channel].fault = 1;
+    buzzer_player_warn();
+}
+
 static void read_measurements(void)
 {
     for (uint8_t channel = 0; channel < 4; ++channel) {
@@ -105,10 +113,7 @@ static void read_measurements(void)
         if (channels[channel].on && channels[channel].protect_ma > 0
                 && ina226_samples[channel].ok
                 && ina226_samples[channel].current_ma > channels[channel].protect_ma) {
-            channel_set(channel, 0);
-            channels[channel].pulse_active = 0;
-            channels[channel].fault = 1;
-            buzzer_player_warn();
+            trip_channel(channel);
         }
     }
 }
@@ -482,6 +487,7 @@ static void dispatch(char *line)
             return;
         }
         channels[channel].protect_ma = limit;
+        ina226_set_protect(&ina226_samples[channel], limit);
         resp_reset();
         resp_add("\"result\":");
         add_channel_object(channel);
@@ -684,6 +690,14 @@ void app_main(void)
         }
         buzzer_update(now);
         buzzer_player_update(now);
+        if (HAL_GPIO_ReadPin(INA226_ALERT_N_GPIO_Port, INA226_ALERT_N_Pin) == GPIO_PIN_RESET) {
+            for (uint8_t channel = 0; channel < 4; ++channel) {
+                if (channels[channel].on && channels[channel].protect_ma > 0
+                        && ina226_alert_triggered(&ina226_samples[channel])) {
+                    trip_channel(channel);
+                }
+            }
+        }
         if (now - last_read >= (any_on ? 100U : 1000U)) {
             last_read = now;
             read_measurements();

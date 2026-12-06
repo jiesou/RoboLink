@@ -51,3 +51,18 @@ void ina226_read(ina226_sample_t *sample)
         sample->power_mw = (uint32_t)(power * 2.5f);
     }
 }
+void ina226_set_protect(ina226_sample_t *sample, int32_t limit_ma)
+{
+    if (sample->address == 0) return;
+    /* 25mΩ 下 0.1mA/LSB 与分流 2.5uV/LSB 同为 x10 换算；SOL 比的是分流电压 */
+    uint16_t raw = limit_ma > 0 ? (uint16_t)(limit_ma > 6553 ? 65535 : limit_ma * 10) : 0;
+    write16(sample->address, 0x07, raw);
+    write16(sample->address, 0x06, limit_ma > 0 ? 0x8000 : 0x0000);
+}
+
+uint8_t ina226_alert_triggered(ina226_sample_t *sample)
+{
+    uint16_t mask;
+    if (sample->address == 0 || !read16(sample->address, 0x06, &mask)) return 0;
+    return (mask & 0x0010) != 0;
+}
