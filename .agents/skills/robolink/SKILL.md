@@ -32,6 +32,7 @@ echo '{"jsonrpc":"2.0","id":1,"method":"channel_measure","params":{"channel":0}}
 | `inputs_read` | 无 | `{"jsonrpc":"2.0","id":1,"method":"inputs_read"}` |
 | `wait_input` | `input`(0-4)，`level` 默认true（必须布尔），`timeout_ms` 默认5000（0–600000，脚本组合） | `{"jsonrpc":"2.0","id":1,"method":"wait_input","params":{"input":0,"level":true,"timeout_ms":5000}}` |
 | `led_set` | `index`(1-9)，`rgb`=[r,g,b]，每分量 0–255 | `{"jsonrpc":"2.0","id":1,"method":"led_set","params":{"index":6,"rgb":[255,0,0]}}` |
+| `led_brightness` | `brightness` 必填 0–255，默认 64（别名 `led.brightness`） | `{"jsonrpc":"2.0","id":1,"method":"led_brightness","params":{"brightness":128}}` |
 | `led_auto` | `index` 可选，缺省/0=全部恢复语义 | `{"jsonrpc":"2.0","id":1,"method":"led_auto","params":{}}` |
 | `beep` | `duration_ms` 默认200，**钳位**到 10–5000 后回包为钳后值（不报错） | `{"jsonrpc":"2.0","id":1,"method":"beep","params":{"duration_ms":200}}` |
 | `play_tune` | `name`=`ready`/`tada`/`warn` | `{"jsonrpc":"2.0","id":1,"method":"play_tune","params":{"name":"tada"}}` |
@@ -70,7 +71,7 @@ echo '{"jsonrpc":"2.0","id":1,"method":"channel_measure","params":{"channel":0}}
 - `channel_control`/`channel_protect`/`channel_clear_fault`：返回单路通道对象复核状态。
 - `channel_pulse`：通道对象加 `duration_ms` 字段（异步，见状态语义）。
 - `power_cycle`：`{channel, before, after, final_on}`；`self_test`：`{pass, missing, base, channels}`；`wait_input`：`{matched, inputs}`。
-- `led_set`：`{index, rgb}`；`led_auto`：只回 `{index}`（0=全部恢复语义）。`beep`：`{duration_ms}`（钳后值）；`play_tune`：`{tune}`（参数名是 `name`，回包字段是 `tune`）。
+- `led_set`：`{index, rgb}`；`led_auto`：只回 `{index}`（0=全部恢复语义）；`led_brightness`：`{brightness}`（0=全灭，语义与手动灯共用）。`beep`：`{duration_ms}`（钳后值）；`play_tune`：`{tune}`（参数名是 `name`，回包字段是 `tune`）。
 - `robolink_info`：`{fw_version, uptime_ms, channel_count, ina226, present, channels}`。
 
 ## 安全红线
