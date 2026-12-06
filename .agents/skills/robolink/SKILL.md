@@ -11,7 +11,7 @@ description: RoboLink 硬件调试链。需要给目标板上下电、开关通�
 echo '{"jsonrpc":"2.0","id":1,"method":"channel_measure","params":{"channel":0}}' | python3 tools/robolink.py
 ```
 
-- 一次调用一行请求，stdout 一行 JSON-RPC 2.0 响应（`result` 或 `error{code,message}`），脚本退出即释放串口，状态全在固件里。
+- 一次调用一行请求，stdout 一行 JSON-RPC 2.0 响应（`result` 或 `error{code,message}`），脚本退出即释放串口，状态全在固件里。脚本只要打印出这一行，退出码恒为 0——成败看 `error.code`，不要靠 rc 判断（找不到设备、串口忙、打开失败同理都回一行为 -32603）。
 - 设备默认自动找 `/dev/serial/by-id/usb-RoboLink_*`；多板固定用环境变量 `ROBOLINK_DEVICE` 指明。
 - 人眼冒烟：在 tio 里粘一行同样的 JSON-RPC 请求，固件直接回一行。
 - 编号对照（最易开错路，先看这张表）：RPC 的 `channel` 参数是 **1–4，对应板上丝印 CH0–CH3**（如 `channel:2` = CH1）；0=全部 只用于 `channel_status`/`channel_measure`。通道对象回包同时带 `channel`(1-4) 和 `label`("CH0"–"CH3")，上电前靠 `label` 自证没开错路。
@@ -44,9 +44,10 @@ echo '{"jsonrpc":"2.0","id":1,"method":"channel_measure","params":{"channel":0}}
 
 - `channel_pulse` 异步：回包 `on:true` 且带 `duration_ms`，固件计时到期自动关；回包后立刻测流测的是通电窗口内数值。
 - `self_test`：逐路开→测→关，**测完恢复到测前开关状态**；结果 `pass`=四路 INA 全在线，`missing` 是缺颗的 `channel` 编号数组，每路行内带 `pass`，`base` 是测前底电流。`pass:false` 不是 error，rc 仍为 0，看 `missing`/`pass` 字段定性。
-- `power_cycle` 保留 `protect_ma`；`device_reboot` 不保留：重启后四路全关、`protect_ma` 清零，**复位后上电前必须重新 `channel_protect`**。
-- `wait_input`：目标电平已满足时立即返回 `matched:true`；超时是正常返回 `{matched:false, inputs:<最后一次值>}`，不是 error。X4(input=4) 以 `x4_mv > 3300` 判高。
-- `present:false` = 该路 INA226 没探到（缺颗/地址绑带问题）：`bus_mv/current_ma` 恒 0 不可信，但继电器仍可开关；四路预期全在线，出现 false 先按硬件缺颗处理、继续流程但别信测流。
+- `power_cycle` 保留 `protect_ma`；结束状态恢复测前状态：测前关→结束后关（`final_on:false`），测前开→保持开。`before`/`after` 都是单路通道对象，`after` 是通电窗口内测值。
+- `device_reboot` 不保留：重启后四路全关、`protect_ma` 清零，**复位后上电前必须重新 `channel_protect`**。
+- `wait_input`：目标电平已满足时立即返回 `matched:true`；超时是正常返回 `{matched:false, inputs:<最后一次值>}`，不是 error。X4(input=4) 以 `x4_mv > 3300` 判高、`<= 3300` 判低，所以电压低且要 `level:false` 时会立即 matched。
+- `present:false` = 该路 INA226 没探到（缺颗/地址绑带问题）：`bus_mv/current_ma` 恒 0 不可信，但继电器仍可开关。当前这块板的已知基线：CH2/CH3 的 `present` 为 false（0x42/0x43 无应答，板级绑带问题未修），所以 `self_test` 预期 `pass:false`、`missing:[3,4]`，修板前别信 CH2/CH3 测流。
 - `channel_measure` 开着通道却 `bus_mv:0` 时，优先查 COM 跳线档位（在 0V 档/未供电母线就是 0），再怀疑没接负载。
 
 ## 错误码
@@ -61,7 +62,16 @@ echo '{"jsonrpc":"2.0","id":1,"method":"channel_measure","params":{"channel":0}}
 
 ## device_reboot 后恢复
 
-回包只有 `{"rebooting":true}`，随后 USB 断开重枚举。恢复顺序：等 `lsusb` 出现 `0483:5740` → 确认 `/dev/serial/by-id/usb-RoboLink_*` 有新节点（刚枚举时打开可能 `Permission denied`，等 2 秒重试一次）→ `robolink_info` 成功即恢复；此时四路全关、保护限值已清零，按闭环流程重设保护再上电。
+回包只有 `{"rebooting":true}`，随后 USB 断开重枚举。恢复顺序：先等旧节点消失（`lsusb` 不见 `0483:5740` 或 by-id 节点消失，轮询上限 10 秒）→ 等新设备出现且 by-id 节点重现（刚枚举时打开可能 `Permission denied`，等 2 秒重试一次）→ `robolink_info` 成功且 `uptime_ms` 明显小于重启前（刚重启时应为几秒内）才算确实重启恢复，不能只凭 lsusb 一次见设备就认定新节点。恢复后四路全关、保护清零，按闭环流程重设保护再上电。
+
+## 回包形状速查
+
+- `channel_status`/`channel_measure`：`channel=1-4` 返回通道对象本身；`channel=0` 返回 `{"channels":[...]}`。
+- `channel_control`/`channel_protect`/`channel_clear_fault`：返回单路通道对象复核状态。
+- `channel_pulse`：通道对象加 `duration_ms` 字段（异步，见状态语义）。
+- `power_cycle`：`{channel, before, after, final_on}`；`self_test`：`{pass, missing, base, channels}`；`wait_input`：`{matched, inputs}`。
+- `led_set`：`{index, rgb}`；`led_auto`：只回 `{index}`（0=全部恢复语义）。
+- `robolink_info`：`{fw_version, uptime_ms, channel_count, ina226, present, channels}`。
 
 ## 安全红线
 
