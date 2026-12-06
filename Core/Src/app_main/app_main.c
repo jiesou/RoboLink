@@ -3,76 +3,481 @@
 #include "hal/ws2812.h"
 #include "hal/ina226.h"
 #include "usbd_cdc_if.h"
+#include "jsmn.h"
 #include <stdio.h>
 #include <string.h>
+#include <stdlib.h>
+#include <stdarg.h>
+
+#define FW_VERSION "0.1.0"
 
 extern USBD_HandleTypeDef hUsbDeviceFS;
+extern ADC_HandleTypeDef hadc1;
 
-static void rainbow_color(uint8_t hue, uint8_t color[3])
-{
-    uint8_t step;
+/* RPC 参数 channel 用 1-4，内部下标 0-3；0 只在 status/measure 表示全部 */
+typedef struct {
+    uint8_t on;
+    uint8_t fault;
+    uint8_t pulse_active;
+    uint32_t pulse_end;
+    int32_t protect_ma;
+} channel_state_t;
 
-    if (hue < 85) {
-        step = (uint16_t)hue * 16 / 85;
-        color[0] = 16 - step;
-        color[1] = step;
-        color[2] = 0;
-    } else if (hue < 170) {
-        step = (uint16_t)(hue - 85) * 16 / 85;
-        color[0] = 0;
-        color[1] = 16 - step;
-        color[2] = step;
-    } else {
-        step = (uint16_t)(hue - 170) * 16 / 85;
-        color[0] = step;
-        color[1] = 0;
-        color[2] = 16 - step;
-    }
-}
+static channel_state_t channels[4];
+static uint8_t input_level[4];
+static uint32_t x4_mv;
+static uint8_t led_manual[10];
+static uint8_t led_manual_rgb[10][3];
+static uint8_t led_brightness = 64;
+static uint32_t beep_until;
+static uint8_t shown_rgb[10][3];
 
-static void send(const char *text)
+static char resp[768];
+static char id_buf[32];
+static int resp_len;
+static char *req_text;
+static jsmntok_t tokens[32];
+
+static void send_text(const char *text)
 {
     if (hUsbDeviceFS.dev_state != USBD_STATE_CONFIGURED) return;
-
     uint16_t length = (uint16_t)strlen(text);
     for (uint8_t retry = 0; retry < 50; ++retry) {
         uint8_t status = CDC_Transmit_FS((uint8_t *)text, length);
-        if (status == USBD_OK) {
-            return;
-        }
-        if (status != USBD_BUSY) {
-            return;
-        }
+        if (status == USBD_OK) return;
+        if (status != USBD_BUSY) return;
         HAL_Delay(2);
     }
 }
 
-static void print_sample(const ina226_sample_t *sample)
+static void channel_drive(uint8_t channel, uint8_t on)
 {
-    char line[96];
-    int length = snprintf(line, sizeof(line),
-                          "INA226 0x%02X bus=%lu.%02luV current=%ldmA power=%lumW ok=%u\r\n",
-                          sample->address, (unsigned long)(sample->bus_mv / 1000),
-                          (unsigned long)(sample->bus_mv % 1000 / 10), (long)sample->current_ma,
-                          (unsigned long)sample->power_mw, sample->ok);
-    if (length > 0 && length < sizeof(line)) {
-        send(line);
+    static GPIO_TypeDef *const ports[3] = {GPIOA, GPIOA, GPIOA};
+    static const uint16_t pins[3] = {CH0_EN_Pin, CH1_EN_Pin, CH2_EN_Pin};
+    if (channel < 3) {
+        HAL_GPIO_WritePin(ports[channel], pins[channel], on ? GPIO_PIN_SET : GPIO_PIN_RESET);
+    } else {
+        /* CH3 低边开关，低电平上电 */
+        HAL_GPIO_WritePin(CH3_EN_GPIO_Port, CH3_EN_Pin, on ? GPIO_PIN_RESET : GPIO_PIN_SET);
+    }
+}
+
+static void channel_set(uint8_t channel, uint8_t on)
+{
+    channels[channel].on = on;
+    channel_drive(channel, on);
+}
+
+static void read_inputs(void)
+{
+    static const uint16_t pins[4] = {X0_IN_Pin, X1_IN_Pin, X2_IN_Pin, X3_IN_Pin};
+    for (uint8_t i = 0; i < 4; ++i) {
+        input_level[i] = HAL_GPIO_ReadPin(GPIOB, pins[i]) == GPIO_PIN_SET;
+    }
+    uint32_t sum = 0;
+    for (uint8_t i = 0; i < 16; ++i) {
+        HAL_ADC_Start(&hadc1);
+        if (HAL_ADC_PollForConversion(&hadc1, 10) == HAL_OK) {
+            sum += HAL_ADC_GetValue(&hadc1);
+        }
+        HAL_ADC_Stop(&hadc1);
+    }
+    x4_mv = (sum / 16) * 3300U * 21U / 4095U;
+}
+
+static void read_measurements(void)
+{
+    for (uint8_t channel = 0; channel < 4; ++channel) {
+        ina226_read(&ina226_samples[channel]);
+        if (channels[channel].on && channels[channel].protect_ma > 0
+                && ina226_samples[channel].ok
+                && ina226_samples[channel].current_ma > channels[channel].protect_ma) {
+            channel_set(channel, 0);
+            channels[channel].pulse_active = 0;
+            channels[channel].fault = 1;
+        }
+    }
+}
+
+static void led_show(uint8_t number, uint8_t red, uint8_t green, uint8_t blue)
+{
+    uint8_t rgb[3] = {(uint8_t)(red * led_brightness / 255),
+                      (uint8_t)(green * led_brightness / 255),
+                      (uint8_t)(blue * led_brightness / 255)};
+    if (memcmp(shown_rgb[number], rgb, 3) == 0) return;
+    memcpy(shown_rgb[number], rgb, 3);
+    if (number <= 5) {
+        ws2812_set(WS2812_GROUP_IN, number - 1, rgb);
+    } else {
+        ws2812_set(WS2812_GROUP_OUT, number - 6, rgb);
+    }
+}
+
+static void led_refresh(uint32_t now)
+{
+    if (now < 1000) {
+        uint8_t active = (uint8_t)(now * 9 / 1000) + 1;
+        for (uint8_t number = 1; number <= 9; ++number) {
+            if (number == active) led_show(number, 255, 255, 255);
+            else led_show(number, 0, 0, 0);
+        }
+        return;
+    }
+    for (uint8_t i = 0; i < 4; ++i) {
+        if (!led_manual[i + 1]) {
+            if (input_level[i]) led_show(i + 1, 0, 255, 0);
+            else led_show(i + 1, 0, 0, 0);
+        }
+    }
+    if (!led_manual[5]) {
+        uint32_t level = x4_mv * 255 / 36000;
+        if (level > 255) level = 255;
+        led_show(5, 0, (uint8_t)level, (uint8_t)level);
+    }
+    for (uint8_t channel = 0; channel < 4; ++channel) {
+        uint8_t number = channel + 6;
+        if (led_manual[number]) continue;
+        if (channels[channel].fault) {
+            if ((now / 250) % 2 == 0) led_show(number, 255, 0, 0);
+            else led_show(number, 0, 0, 0);
+        } else if (channels[channel].pulse_active) {
+            uint32_t phase = now % 2000;
+            uint32_t level = (phase < 1000 ? phase : 2000 - phase) * 255 / 1000;
+            led_show(number, 0, 0, (uint8_t)level);
+        } else if (!channels[channel].on) {
+            led_show(number, 0, 0, 0);
+        } else if (ina226_samples[channel].bus_mv > 6000) {
+            led_show(number, 255, 0, 255);
+        } else if (ina226_samples[channel].current_ma >= 5) {
+            led_show(number, 0, 255, 0);
+        } else {
+            led_show(number, 255, 160, 0);
+        }
+    }
+}
+
+static void resp_reset(void)
+{
+    resp_len = snprintf(resp, sizeof(resp), "{\"jsonrpc\":\"2.0\",\"id\":%s,", id_buf);
+}
+
+static void resp_add(const char *format, ...)
+{
+    va_list args;
+    va_start(args, format);
+    int written = vsnprintf(resp + resp_len, sizeof(resp) - resp_len, format, args);
+    va_end(args);
+    if (written > 0) resp_len += written;
+}
+
+static void resp_finish(void)
+{
+    resp_add("\r\n");
+    send_text(resp);
+}
+
+static int send_error(int code, const char *message)
+{
+    resp_reset();
+    resp_add("\"error\":{\"code\":%d,\"message\":\"%s\"}}", code, message);
+    resp_finish();
+    return 0;
+}
+
+static int token_skip(int index)
+{
+    jsmntok_t *token = &tokens[index];
+    int next = index + 1;
+    if (token->type == JSMN_OBJECT || token->type == JSMN_ARRAY) {
+        int children = token->type == JSMN_OBJECT ? token->size * 2 : token->size;
+        for (int i = 0; i < children; ++i) {
+            next = token_skip(next);
+        }
+    }
+    return next;
+}
+
+static int token_is(int index, const char *text)
+{
+    jsmntok_t *token = &tokens[index];
+    size_t length = strlen(text);
+    return (size_t)(token->end - token->start) == length
+           && memcmp(req_text + token->start, text, length) == 0;
+}
+
+static int find_key(int object, const char *key)
+{
+    if (object < 0 || tokens[object].type != JSMN_OBJECT) return -1;
+    int index = object + 1;
+    for (int i = 0; i < tokens[object].size; ++i) {
+        if (token_is(index, key)) return index + 1;
+        index = token_skip(index + 1);
+    }
+    return -1;
+}
+
+static int param_int(int params, const char *name, int32_t fallback, int32_t *out)
+{
+    int index = find_key(params, name);
+    if (index < 0 || tokens[index].type != JSMN_PRIMITIVE) {
+        *out = fallback;
+        return 0;
+    }
+    char buf[16];
+    int length = tokens[index].end - tokens[index].start;
+    if (length <= 0 || length >= (int)sizeof(buf)) return -1;
+    memcpy(buf, req_text + tokens[index].start, length);
+    buf[length] = 0;
+    *out = (int32_t)strtol(buf, NULL, 10);
+    return 1;
+}
+
+static int param_string(int params, const char *name, char *buf, size_t size)
+{
+    int index = find_key(params, name);
+    if (index < 0 || tokens[index].type != JSMN_STRING) return 0;
+    int length = tokens[index].end - tokens[index].start;
+    if (length <= 0 || (size_t)length >= size) return -1;
+    memcpy(buf, req_text + tokens[index].start, length);
+    buf[length] = 0;
+    return 1;
+}
+
+static void add_channel_object(uint8_t channel)
+{
+    ina226_sample_t *sample = &ina226_samples[channel];
+    resp_add("{\"channel\":%u,\"on\":%s,\"fault\":%s,\"protect_ma\":%ld,"
+             "\"bus_mv\":%lu,\"current_ma\":%ld,\"power_mw\":%lu,\"present\":%s}",
+             channel + 1, channels[channel].on ? "true" : "false",
+             channels[channel].fault ? "true" : "false",
+             (long)channels[channel].protect_ma, (unsigned long)sample->bus_mv,
+             (long)sample->current_ma, (unsigned long)sample->power_mw,
+             sample->address ? "true" : "false");
+}
+
+static int rpc_channel_param(int params, int32_t *out)
+{
+    int32_t value;
+    if (param_int(params, "channel", 0, &value) < 0 || value < 1 || value > 4) {
+        return send_error(-32602, "invalid params: channel");
+    }
+    *out = value - 1;
+    return 1;
+}
+
+static void dispatch(char *line)
+{
+    req_text = line;
+    strcpy(id_buf, "null");
+    jsmn_parser parser;
+    jsmn_init(&parser);
+    int count = jsmn_parse(&parser, line, strlen(line), tokens, 32);
+    if (count < 1) {
+        send_error(-32700, "parse error");
+        return;
+    }
+    if (tokens[0].type != JSMN_OBJECT) {
+        send_error(-32600, "invalid request");
+        return;
+    }
+    int id_index = find_key(0, "id");
+    int notification = id_index < 0;
+    if (!notification) {
+        int length = tokens[id_index].end - tokens[id_index].start;
+        if (length <= 0 || length >= (int)sizeof(id_buf)) length = 0;
+        memcpy(id_buf, req_text + tokens[id_index].start, length);
+        id_buf[length] = 0;
+        if (length == 0) strcpy(id_buf, "null");
+    }
+    int rpc_index = find_key(0, "jsonrpc");
+    int method_index = find_key(0, "method");
+    if (rpc_index < 0 || !token_is(rpc_index, "2.0")
+            || method_index < 0 || tokens[method_index].type != JSMN_STRING) {
+        if (!notification) send_error(-32600, "invalid request");
+        return;
+    }
+    int params = find_key(0, "params");
+
+    if (token_is(method_index, "robolink_info")) {
+        resp_reset();
+        resp_add("\"result\":{\"fw_version\":\"%s\",\"channel_count\":4,\"ina226\":[64,65,66,67],\"present\":[%s,%s,%s,%s],\"channels\":[",
+                 FW_VERSION,
+                 ina226_samples[0].address ? "true" : "false",
+                 ina226_samples[1].address ? "true" : "false",
+                 ina226_samples[2].address ? "true" : "false",
+                 ina226_samples[3].address ? "true" : "false");
+        for (uint8_t channel = 0; channel < 4; ++channel) {
+            if (channel) resp_add(",");
+            add_channel_object(channel);
+        }
+        resp_add("]}}");
+        resp_finish();
+    } else if (token_is(method_index, "channel_status") || token_is(method_index, "channel_measure")) {
+        int measure = token_is(method_index, "channel_measure");
+        int32_t channel;
+        if (param_int(params, "channel", 0, &channel) < 0 || channel < 0 || channel > 4) {
+            send_error(-32602, "invalid params: channel");
+            return;
+        }
+        if (measure) read_measurements();
+        resp_reset();
+        if (channel == 0) {
+            resp_add("\"result\":{\"channels\":[");
+            for (uint8_t i = 0; i < 4; ++i) {
+                if (i) resp_add(",");
+                add_channel_object(i);
+            }
+            resp_add("]}}");
+        } else {
+            resp_add("\"result\":");
+            add_channel_object(channel - 1);
+            resp_add("}");
+        }
+        resp_finish();
+    } else if (token_is(method_index, "channel_control")) {
+        int32_t channel;
+        char action[8];
+        if (!rpc_channel_param(params, &channel)) return;
+        if (param_string(params, "action", action, sizeof(action)) <= 0
+                || (strcmp(action, "on") != 0 && strcmp(action, "off") != 0)) {
+            send_error(-32602, "invalid params: action");
+            return;
+        }
+        channels[channel].pulse_active = 0;
+        channel_set(channel, strcmp(action, "on") == 0);
+        resp_reset();
+        resp_add("\"result\":");
+        add_channel_object(channel);
+        resp_add("}");
+        resp_finish();
+    } else if (token_is(method_index, "channel_pulse")) {
+        int32_t channel, duration;
+        if (!rpc_channel_param(params, &channel)) return;
+        if (param_int(params, "duration_ms", 500, &duration) < 0
+                || duration < 50 || duration > 10000) {
+            send_error(-32602, "invalid params: duration_ms");
+            return;
+        }
+        channel_set(channel, 1);
+        channels[channel].pulse_active = 1;
+        channels[channel].pulse_end = HAL_GetTick() + (uint32_t)duration;
+        resp_reset();
+        resp_add("\"result\":");
+        add_channel_object(channel);
+        resp_len--; /* 去掉对象尾括号，把 duration_ms 拼进同一对象 */
+        resp_add(",\"duration_ms\":%ld}}", (long)duration);
+        resp_finish();
+    } else if (token_is(method_index, "channel_protect")) {
+        int32_t channel, limit;
+        if (!rpc_channel_param(params, &channel)) return;
+        if (param_int(params, "max_current_ma", 0, &limit) < 0 || limit < 0) {
+            send_error(-32602, "invalid params: max_current_ma");
+            return;
+        }
+        channels[channel].protect_ma = limit;
+        resp_reset();
+        resp_add("\"result\":");
+        add_channel_object(channel);
+        resp_add("}");
+        resp_finish();
+    } else if (token_is(method_index, "channel_clear_fault")) {
+        int32_t channel;
+        if (!rpc_channel_param(params, &channel)) return;
+        channels[channel].fault = 0;
+        resp_reset();
+        resp_add("\"result\":");
+        add_channel_object(channel);
+        resp_add("}");
+        resp_finish();
+    } else if (token_is(method_index, "inputs_read")) {
+        resp_reset();
+        resp_add("\"result\":{\"x0\":%s,\"x1\":%s,\"x2\":%s,\"x3\":%s,\"x4_mv\":%lu}}",
+                 input_level[0] ? "true" : "false", input_level[1] ? "true" : "false",
+                 input_level[2] ? "true" : "false", input_level[3] ? "true" : "false",
+                 (unsigned long)x4_mv);
+        resp_finish();
+    } else if (token_is(method_index, "led_set")) {
+        int32_t index;
+        int rgb_index = find_key(params, "rgb");
+        if (param_int(params, "index", 0, &index) < 0 || index < 1 || index > 9
+                || rgb_index < 0 || tokens[rgb_index].type != JSMN_ARRAY
+                || tokens[rgb_index].size != 3) {
+            send_error(-32602, "invalid params: index/rgb");
+            return;
+        }
+        int component = rgb_index + 1;
+        uint8_t rgb[3];
+        for (uint8_t i = 0; i < 3; ++i) {
+            int32_t value;
+            char buf[8];
+            int length = tokens[component].end - tokens[component].start;
+            if (length <= 0 || length >= (int)sizeof(buf)) {
+                send_error(-32602, "invalid params: rgb");
+                return;
+            }
+            memcpy(buf, req_text + tokens[component].start, length);
+            buf[length] = 0;
+            value = strtol(buf, NULL, 10);
+            if (value < 0 || value > 255) {
+                send_error(-32602, "invalid params: rgb");
+                return;
+            }
+            rgb[i] = (uint8_t)value;
+            component = token_skip(component);
+        }
+        led_manual[index] = 1;
+        memcpy(led_manual_rgb[index], rgb, 3);
+        resp_reset();
+        resp_add("\"result\":{\"index\":%ld,\"rgb\":[%u,%u,%u]}}",
+                 (long)index, rgb[0], rgb[1], rgb[2]);
+        resp_finish();
+    } else if (token_is(method_index, "led_auto")) {
+        int32_t index;
+        if (param_int(params, "index", 0, &index) < 0 || index < 0 || index > 9) {
+            send_error(-32602, "invalid params: index");
+            return;
+        }
+        if (index == 0) memset(led_manual, 0, sizeof(led_manual));
+        else led_manual[index] = 0;
+        resp_reset();
+        resp_add("\"result\":{\"index\":%ld}}", (long)index);
+        resp_finish();
+    } else if (token_is(method_index, "beep")) {
+        int32_t duration;
+        if (param_int(params, "duration_ms", 200, &duration) < 0) {
+            send_error(-32602, "invalid params: duration_ms");
+            return;
+        }
+        if (duration < 10) duration = 10;
+        if (duration > 5000) duration = 5000;
+        beep_until = HAL_GetTick() + (uint32_t)duration;
+        HAL_GPIO_WritePin(BUZZER_GPIO_Port, BUZZER_Pin, GPIO_PIN_SET);
+        resp_reset();
+        resp_add("\"result\":{\"duration_ms\":%ld}}", (long)duration);
+        resp_finish();
+    } else if (token_is(method_index, "device_reboot")) {
+        resp_reset();
+        resp_add("\"result\":{\"rebooting\":true}}");
+        resp_finish();
+        HAL_Delay(100);
+        NVIC_SystemReset();
+    } else if (!notification) {
+        send_error(-32601, "method not found");
     }
 }
 
 static void handle_commands(void)
 {
-    static char line[32];
+    static char line[256];
     static uint8_t length;
     int c;
-
     while ((c = usb_getc()) >= 0) {
         if (c == '\r' || c == '\n') {
-            line[length] = 0;
-            if (strcmp(line, "hello") == 0) {
-                send("Hello World\r\n");
+            if (length > 0) {
+                line[length] = 0;
+                dispatch(line);
+                length = 0;
             }
-            length = 0;
         } else if (length < sizeof(line) - 1) {
             line[length++] = (char)c;
         }
@@ -82,52 +487,52 @@ static void handle_commands(void)
 void app_main(void)
 {
     ws2812_init();
-    uint32_t in_start = HAL_GetTick();
-    uint32_t out_start = in_start;
-    uint32_t last_measurement = in_start;
-    uint8_t last_in_phase = 255;
-    uint8_t last_out_phase = 255;
-    uint8_t hello_sent = 0;
-    uint8_t count = ina226_init();
-    char line[64];
-    int length = snprintf(line, sizeof(line), "INA226 scan count=%u\r\n", count);
-    if (length > 0 && length < sizeof(line)) {
-        send(line);
+    ina226_init();
+    for (uint8_t channel = 0; channel < 4; ++channel) {
+        channel_set(channel, 0);
     }
+    read_measurements();
+    read_inputs();
+    uint32_t last_read = HAL_GetTick();
+    uint32_t last_led_toggle = last_read;
+    uint8_t led_on = 0;
     while (1) {
         handle_commands();
-        if (!hello_sent && hUsbDeviceFS.dev_state == USBD_STATE_CONFIGURED) {
-            send("Hello World\r\n");
-            hello_sent = 1;
-        }
         uint32_t now = HAL_GetTick();
-        uint8_t in_phase = (uint8_t)((now - in_start) / 10000);
-        uint8_t out_phase = (uint8_t)((now - out_start) / 10000);
-
-        if (in_phase != last_in_phase) {
-            uint8_t color[3];
-            uint8_t index = in_phase % WS2812_IN_COUNT;
-            uint8_t hue = in_phase + (uint16_t)index * 256 / WS2812_IN_COUNT;
-            rainbow_color(hue, color);
-            ws2812_set(WS2812_GROUP_IN, index, color);
-            last_in_phase = in_phase;
-        }
-
-        if (out_phase != last_out_phase) {
-            uint8_t color[3];
-            uint8_t index = out_phase % WS2812_OUT_COUNT;
-            uint8_t hue = out_phase + (uint16_t)index * 256 / WS2812_OUT_COUNT;
-            rainbow_color(hue, color);
-            ws2812_set(WS2812_GROUP_OUT, index, color);
-            last_out_phase = out_phase;
-        }
-
-        if (now - last_measurement >= 1000) {
-            last_measurement = now;
-            for (uint8_t index = 0; index < count; ++index) {
-                ina226_read(&ina226_samples[index]);
-                print_sample(&ina226_samples[index]);
+        uint8_t any_on = 0;
+        for (uint8_t channel = 0; channel < 4; ++channel) {
+            any_on |= channels[channel].on;
+            if (channels[channel].pulse_active
+                    && (int32_t)(now - channels[channel].pulse_end) >= 0) {
+                channels[channel].pulse_active = 0;
+                channel_set(channel, 0);
             }
         }
+        if (beep_until && (int32_t)(now - beep_until) >= 0) {
+            beep_until = 0;
+            HAL_GPIO_WritePin(BUZZER_GPIO_Port, BUZZER_Pin, GPIO_PIN_RESET);
+        }
+        if (now - last_read >= (any_on ? 100U : 1000U)) {
+            last_read = now;
+            read_measurements();
+            read_inputs();
+        }
+        for (uint8_t number = 1; number <= 9; ++number) {
+            if (led_manual[number]) {
+                led_show(number, led_manual_rgb[number][0],
+                         led_manual_rgb[number][1], led_manual_rgb[number][2]);
+            }
+        }
+        led_refresh(now);
+        if (hUsbDeviceFS.dev_state == USBD_STATE_CONFIGURED) {
+            if (now - last_led_toggle >= 500) {
+                last_led_toggle = now;
+                led_on = !led_on;
+                HAL_GPIO_WritePin(LED1_GPIO_Port, LED1_Pin, led_on ? GPIO_PIN_SET : GPIO_PIN_RESET);
+            }
+        } else {
+            HAL_GPIO_WritePin(LED1_GPIO_Port, LED1_Pin, GPIO_PIN_SET);
+        }
+        HAL_Delay(2);
     }
 }
