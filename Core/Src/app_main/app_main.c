@@ -2,6 +2,8 @@
 #include "main.h"
 #include "hal/ws2812.h"
 #include "hal/ina226.h"
+#include "hal/buzzer.h"
+#include "hal/buzzer_player.h"
 #include "usbd_cdc_if.h"
 #include "jsmn.h"
 #include <stdio.h>
@@ -29,7 +31,6 @@ static uint32_t x4_mv;
 static uint8_t led_manual[10];
 static uint8_t led_manual_rgb[10][3];
 static uint8_t led_brightness = 64;
-static uint32_t beep_until;
 static uint8_t shown_rgb[10][3];
 
 static char resp[768];
@@ -95,6 +96,7 @@ static void read_measurements(void)
             channel_set(channel, 0);
             channels[channel].pulse_active = 0;
             channels[channel].fault = 1;
+            buzzer_player_warn();
         }
     }
 }
@@ -450,10 +452,26 @@ static void dispatch(char *line)
         }
         if (duration < 10) duration = 10;
         if (duration > 5000) duration = 5000;
-        beep_until = HAL_GetTick() + (uint32_t)duration;
-        HAL_GPIO_WritePin(BUZZER_GPIO_Port, BUZZER_Pin, GPIO_PIN_SET);
+        buzzer_player_off();
+        buzzer_on(3000, (uint16_t)duration);
         resp_reset();
         resp_add("\"result\":{\"duration_ms\":%ld}}", (long)duration);
+        resp_finish();
+    } else if (token_is(method_index, "play_tune")) {
+        char name[8];
+        if (param_string(params, "name", name, sizeof(name)) <= 0) {
+            send_error(-32602, "invalid params: name");
+            return;
+        }
+        if (strcmp(name, "ready") == 0) buzzer_player_ready();
+        else if (strcmp(name, "tada") == 0) buzzer_player_tada();
+        else if (strcmp(name, "warn") == 0) buzzer_player_warn();
+        else {
+            send_error(-32602, "invalid params: name");
+            return;
+        }
+        resp_reset();
+        resp_add("\"result\":{\"tune\":\"%s\"}}", name);
         resp_finish();
     } else if (token_is(method_index, "device_reboot")) {
         resp_reset();
@@ -487,12 +505,14 @@ static void handle_commands(void)
 void app_main(void)
 {
     ws2812_init();
+    buzzer_init();
     ina226_init();
     for (uint8_t channel = 0; channel < 4; ++channel) {
         channel_set(channel, 0);
     }
     read_measurements();
     read_inputs();
+    buzzer_player_ready();
     uint32_t last_read = HAL_GetTick();
     uint32_t last_led_toggle = last_read;
     uint8_t led_on = 0;
@@ -508,10 +528,8 @@ void app_main(void)
                 channel_set(channel, 0);
             }
         }
-        if (beep_until && (int32_t)(now - beep_until) >= 0) {
-            beep_until = 0;
-            HAL_GPIO_WritePin(BUZZER_GPIO_Port, BUZZER_Pin, GPIO_PIN_RESET);
-        }
+        buzzer_update(now);
+        buzzer_player_update(now);
         if (now - last_read >= (any_on ? 100U : 1000U)) {
             last_read = now;
             read_measurements();

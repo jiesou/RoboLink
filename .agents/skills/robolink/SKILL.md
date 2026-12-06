@@ -34,6 +34,7 @@ echo '{"jsonrpc":"2.0","id":1,"method":"channel_measure","params":{"channel":0}}
 | `led_set` | `index`(1-9)，`rgb`=[r,g,b] | `{"jsonrpc":"2.0","id":1,"method":"led_set","params":{"index":6,"rgb":[255,0,0]}}` |
 | `led_auto` | `index` 可选，缺省/0=全部恢复语义 | `{"jsonrpc":"2.0","id":1,"method":"led_auto","params":{}}` |
 | `beep` | `duration_ms` 默认200 | `{"jsonrpc":"2.0","id":1,"method":"beep","params":{"duration_ms":200}}` |
+| `play_tune` | `name`=`ready`/`tada`/`warn` | `{"jsonrpc":"2.0","id":1,"method":"play_tune","params":{"name":"tada"}}` |
 | `self_test` | 无 | `{"jsonrpc":"2.0","id":1,"method":"self_test"}` |
 | `device_reboot` | 无 | `{"jsonrpc":"2.0","id":1,"method":"device_reboot"}` |
 

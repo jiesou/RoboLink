@@ -136,7 +136,7 @@ def self_test(link):
         if not row.get("present"):
             passed = False
         rows.append(row)
-    link.call("beep", {"duration_ms": 200 if passed else 1000}, timeout=2.0)
+    link.call("play_tune", {"name": "tada" if passed else "warn"}, timeout=2.0)
     return {"pass": passed, "base": base, "channels": rows}
 
 
