@@ -15,6 +15,7 @@
 
 extern USBD_HandleTypeDef hUsbDeviceFS;
 extern ADC_HandleTypeDef hadc1;
+extern IWDG_HandleTypeDef hiwdg;
 
 /* RPC 参数 channel 用 1-4，内部下标 0-3；0 只在 status/measure 表示全部 */
 typedef struct {
@@ -532,6 +533,7 @@ void app_main(void)
     uint32_t last_led_toggle = last_read;
     uint8_t led_on = 0;
     while (1) {
+        HAL_IWDG_Refresh(&hiwdg);
         handle_commands();
         uint32_t now = HAL_GetTick();
         uint8_t any_on = 0;
