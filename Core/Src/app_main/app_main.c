@@ -301,6 +301,21 @@ static int find_key(int object, const char *key)
     return -1;
 }
 
+static int token_int(int token_index, long *out)
+{
+    char buf[16];
+    int length = tokens[token_index].end - tokens[token_index].start;
+    if (length <= 0 || length >= (int)sizeof(buf)) return -1;
+    memcpy(buf, req_text + tokens[token_index].start, length);
+    buf[length] = 0;
+    char *end = NULL;
+    errno = 0;
+    long value = strtol(buf, &end, 10);
+    if (errno == ERANGE || end == buf || *end != 0) return -1;
+    *out = value;
+    return 1;
+}
+
 static int param_int(int params, const char *name, int32_t fallback, int32_t *out)
 {
     int index = find_key(params, name);
@@ -308,15 +323,8 @@ static int param_int(int params, const char *name, int32_t fallback, int32_t *ou
         *out = fallback;
         return 0;
     }
-    char buf[16];
-    int length = tokens[index].end - tokens[index].start;
-    if (length <= 0 || length >= (int)sizeof(buf)) return -1;
-    memcpy(buf, req_text + tokens[index].start, length);
-    buf[length] = 0;
-    char *end = NULL;
-    errno = 0;
-    long value = strtol(buf, &end, 10);
-    if (errno == ERANGE || end == buf || *end != 0 || value < INT32_MIN || value > INT32_MAX) return -1;
+    long value;
+    if (token_int(index, &value) < 0 || value < INT32_MIN || value > INT32_MAX) return -1;
     *out = (int32_t)value;
     return 1;
 }
@@ -340,15 +348,10 @@ static int param_rgb(int params, uint8_t rgb[3])
     if (tokens[rgb_index].type != JSMN_ARRAY || tokens[rgb_index].size != 3) return -2;
     int component = rgb_index + 1;
     for (uint8_t i = 0; i < 3; ++i) {
-        char buf[8];
         int length = tokens[component].end - tokens[component].start;
-        if (length <= 0 || length >= (int)sizeof(buf)) return -1;
-        memcpy(buf, req_text + tokens[component].start, length);
-        buf[length] = 0;
-        char *end = NULL;
-        errno = 0;
-        long parsed = strtol(buf, &end, 10);
-        if (errno == ERANGE || end == buf || *end != 0 || parsed < 0 || parsed > 255) return -1;
+        if (length <= 0 || length >= 8) return -1;
+        long parsed;
+        if (token_int(component, &parsed) < 0 || parsed < 0 || parsed > 255) return -1;
         rgb[i] = (uint8_t)parsed;
         component = token_skip(component);
     }
