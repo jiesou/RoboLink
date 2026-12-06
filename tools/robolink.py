@@ -92,15 +92,24 @@ def power_cycle(link, params):
         raise RpcError(-32602, "invalid params: off_ms")
     before = link.call("channel_measure", {"channel": channel})
     was_on = bool(before.get("on"))
-    link.call("channel_control", {"channel": channel, "action": "off"})
-    time.sleep(off_ms / 1000)
-    link.call("channel_control", {"channel": channel, "action": "on"})
-    time.sleep(0.3)
-    after = link.call("channel_measure", {"channel": channel})
-    final_on = True
+    try:
+        link.call("channel_control", {"channel": channel, "action": "off"})
+        time.sleep(off_ms / 1000)
+        link.call("channel_control", {"channel": channel, "action": "on"})
+        time.sleep(0.3)
+        after = link.call("channel_measure", {"channel": channel})
+    except Exception:
+        try:
+            link.call("channel_control", {"channel": channel,
+                                          "action": "on" if was_on else "off"})
+        except Exception:
+            pass
+        raise
     if not was_on:
         link.call("channel_control", {"channel": channel, "action": "off"})
         final_on = False
+    else:
+        final_on = bool(after.get("on"))
     return {"channel": channel, "before": before, "after": after, "final_on": final_on}
 
 
@@ -138,16 +147,25 @@ def self_test(link, params):
     base = link.call("channel_measure", {"channel": 0})
     rows = []
     missing = []
-    for channel in (1, 2, 3, 4):
-        link.call("channel_control", {"channel": channel, "action": "on"})
-        time.sleep(0.2)
-        row = link.call("channel_measure", {"channel": channel})
-        link.call("channel_control", {"channel": channel, "action": "off"})
-        time.sleep(0.1)
-        row = {**row, "pass": bool(row.get("present"))}
-        if not row["pass"]:
-            missing.append(channel)
-        rows.append(row)
+    try:
+        for channel in (1, 2, 3, 4):
+            link.call("channel_control", {"channel": channel, "action": "on"})
+            time.sleep(0.2)
+            row = link.call("channel_measure", {"channel": channel})
+            link.call("channel_control", {"channel": channel, "action": "off"})
+            time.sleep(0.1)
+            row = {**row, "pass": bool(row.get("present"))}
+            if not row["pass"]:
+                missing.append(channel)
+            rows.append(row)
+    except Exception:
+        for index, on in enumerate(was_on):
+            try:
+                link.call("channel_control", {"channel": index + 1,
+                                              "action": "on" if on else "off"})
+            except Exception:
+                pass
+        raise
     base_channels = base.get("channels", [])
     for index, on in enumerate(was_on):
         faulted = (index < len(base_channels) and base_channels[index].get("fault")) \
