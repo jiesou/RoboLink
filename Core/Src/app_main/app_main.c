@@ -400,6 +400,7 @@ static void dispatch(char *line)
         resp_add("}");
         resp_finish();
     } else if (token_is(method_index, "inputs_read")) {
+        read_inputs();
         resp_reset();
         resp_add("\"result\":{\"x0\":%s,\"x1\":%s,\"x2\":%s,\"x3\":%s,\"x4_mv\":%lu}}",
                  input_level[0] ? "true" : "false", input_level[1] ? "true" : "false",
