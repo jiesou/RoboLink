@@ -31,7 +31,7 @@ static uint8_t input_level[4];
 static uint32_t x4_mv;
 static uint8_t led_manual[10];
 static uint8_t led_manual_rgb[10][3];
-static uint8_t led_brightness = 64;
+#define LED_BRIGHTNESS 64
 static uint8_t shown_rgb[10][3];
 
 static char resp[768];
@@ -54,10 +54,9 @@ static void send_text(const char *text)
 
 static void channel_drive(uint8_t channel, uint8_t on)
 {
-    static GPIO_TypeDef *const ports[3] = {GPIOA, GPIOA, GPIOA};
     static const uint16_t pins[3] = {CH0_EN_Pin, CH1_EN_Pin, CH2_EN_Pin};
     if (channel < 3) {
-        HAL_GPIO_WritePin(ports[channel], pins[channel], on ? GPIO_PIN_SET : GPIO_PIN_RESET);
+        HAL_GPIO_WritePin(GPIOA, pins[channel], on ? GPIO_PIN_SET : GPIO_PIN_RESET);
     } else {
         /* CH3 低边开关，低电平上电 */
         HAL_GPIO_WritePin(CH3_EN_GPIO_Port, CH3_EN_Pin, on ? GPIO_PIN_RESET : GPIO_PIN_SET);
@@ -104,9 +103,9 @@ static void read_measurements(void)
 
 static void led_show(uint8_t number, uint8_t red, uint8_t green, uint8_t blue)
 {
-    uint8_t rgb[3] = {(uint8_t)(red * led_brightness / 255),
-                      (uint8_t)(green * led_brightness / 255),
-                      (uint8_t)(blue * led_brightness / 255)};
+    uint8_t rgb[3] = {(uint8_t)(red * LED_BRIGHTNESS / 255),
+                      (uint8_t)(green * LED_BRIGHTNESS / 255),
+                      (uint8_t)(blue * LED_BRIGHTNESS / 255)};
     if (memcmp(shown_rgb[number], rgb, 3) == 0) return;
     memcpy(shown_rgb[number], rgb, 3);
     ws2812_set(number, rgb);
