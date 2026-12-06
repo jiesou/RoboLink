@@ -116,7 +116,7 @@ static uint8_t idle_green(uint8_t number, uint32_t now)
     if (dist < 0) dist = -dist;
     if (dist > 72) dist = 144 - dist;
     if (dist >= 48) return 0;
-    return (uint8_t)((255 - dist * 255 / 48) * 96 / 255);
+    return (uint8_t)(96 - 2 * dist);
 }
 
 static void led_refresh(uint32_t now)
