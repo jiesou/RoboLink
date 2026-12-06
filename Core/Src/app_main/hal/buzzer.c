@@ -10,14 +10,12 @@ typedef enum {
 static buzzer_phase_t phase;
 static uint16_t pending_duration_ms;
 static uint32_t deadline;
-static uint8_t has_deadline;
 
 static void sound_start(uint32_t now)
 {
     HAL_GPIO_WritePin(BUZZER_GPIO_Port, BUZZER_Pin, GPIO_PIN_SET);
     phase = BUZZER_SOUNDING;
-    has_deadline = pending_duration_ms > 0;
-    if (has_deadline) {
+    if (pending_duration_ms > 0) {
         deadline = now + pending_duration_ms;
     }
 }
@@ -25,7 +23,6 @@ static void sound_start(uint32_t now)
 void buzzer_init(void)
 {
     phase = BUZZER_IDLE;
-    has_deadline = 0;
     HAL_GPIO_WritePin(BUZZER_GPIO_Port, BUZZER_Pin, GPIO_PIN_RESET);
 }
 
@@ -56,7 +53,7 @@ void buzzer_update(uint32_t now)
 {
     if (phase == BUZZER_DELAY && (int32_t)(now - deadline) >= 0) {
         sound_start(now);
-    } else if (phase == BUZZER_SOUNDING && has_deadline
+    } else if (phase == BUZZER_SOUNDING && pending_duration_ms > 0
                && (int32_t)(now - deadline) >= 0) {
         buzzer_off();
     }
@@ -65,7 +62,6 @@ void buzzer_update(uint32_t now)
 void buzzer_off(void)
 {
     phase = BUZZER_IDLE;
-    has_deadline = 0;
     pending_duration_ms = 0;
     HAL_GPIO_WritePin(BUZZER_GPIO_Port, BUZZER_Pin, GPIO_PIN_RESET);
 }
