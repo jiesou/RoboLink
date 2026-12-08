@@ -73,7 +73,7 @@ Agent通过命令来和板子进行交互，实现Agent in the Loop闭环全自�
 ### CMake + CubeMX 固件
 
 主要逻辑： `Core/Src/app_main`
-硬件层： `Core/Src/hal`
+硬件层： `Core/Src/app_main/hal`
 USB：板载 USB 口跑 CDC 虚拟串口，同一口可触发 DFU 烧录
 
 ### 3D外壳
@@ -92,4 +92,3 @@ SolidCraft 纯 Agent 设计，见 `3d/RoboLink_外壳_壁厚1.6.sc`
 开发工具链参见 `.vscode/*` 为唯一真相
 
 板子总是连着，善用工具链做闭环验证
-
