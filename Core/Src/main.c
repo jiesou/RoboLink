@@ -43,12 +43,11 @@
 
 /* Private variables ---------------------------------------------------------*/
 I2C_HandleTypeDef hi2c2;
+I2C_HandleTypeDef *ina226_i2c_bus = &hi2c2;
 
 UART_HandleTypeDef huart1;
 
 ADC_HandleTypeDef hadc1;
-
-IWDG_HandleTypeDef hiwdg;
 
 /* USER CODE BEGIN PV */
 
@@ -60,7 +59,6 @@ static void MX_GPIO_Init(void);
 static void MX_I2C2_Init(void);
 static void MX_USART1_UART_Init(void);
 static void MX_ADC1_Init(void);
-static void MX_IWDG_Init(void);
 /* USER CODE BEGIN PFP */
 
 /* USER CODE END PFP */
@@ -102,7 +100,6 @@ int main(void)
   MX_I2C2_Init();
   MX_USART1_UART_Init();
   MX_ADC1_Init();
-  MX_IWDG_Init();
   MX_USB_DEVICE_Init();
   /* USER CODE BEGIN 2 */
   app_main();
@@ -234,23 +231,6 @@ static void MX_USART1_UART_Init(void)
 
   /* USER CODE END USART1_Init 2 */
 
-}
-
-/**
-  * @brief IWDG Initialization Function
-  * @param None
-  * @retval None
-  */
-static void MX_IWDG_Init(void)
-{
-  hiwdg.Instance = IWDG;
-  hiwdg.Init.Prescaler = IWDG_PRESCALER_64;
-  hiwdg.Init.Reload = 2047;
-  if (HAL_IWDG_Init(&hiwdg) != HAL_OK)
-  {
-    Error_Handler();
-  }
-  __HAL_DBGMCU_FREEZE_IWDG();
 }
 
 /**

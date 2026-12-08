@@ -10,9 +10,8 @@ typedef struct {
     uint32_t power_mw;
 } ina226_sample_t;
 
+extern uint8_t ina226_count;
 extern ina226_sample_t ina226_samples[4];
 
-void ina226_init(void);
-void ina226_read(ina226_sample_t *sample);
-void ina226_set_protect(ina226_sample_t *sample, int32_t limit_ma);
-uint8_t ina226_alert_triggered(ina226_sample_t *sample);
+uint8_t ina226_init(void);
+uint8_t ina226_read(ina226_sample_t *sample);

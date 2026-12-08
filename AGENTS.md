@@ -15,6 +15,45 @@
 
 ## 项目
 
+这个项目已经参与 [嘉立创AI生态热身赛](https://oshwhub.com/activities/ai-hardware-tool-ecosystem)，提交文案：
+
+```
+RoboLink硬件在环Skill
+
+## 痛点
+
+实现硬件设计，最难的往往是上电验证：从焊好板子到能跑通程序的过程
+1. 硬件+原理图+代码聚合少：
+  AI适合做跨学科领域的问题定位，但在嘉立创EDA 4.0诞生前，缺乏合适的工具让AI直接读原理图，需要人工提供硬件连接信息
+2. 闭环弱：
+  AI无法确定板子是否的确跑起来了。但代码能编译，读串口通，负载不一定运作，电机不一定转起来
+3. 控制少：
+  AI一般可以通过CLI工具来烧录MCU。但板子跑飞，或者烧录需要特殊控制，没法实现硬reset
+
+此前为了让AI调板子，用单独的USB继电器模块（参考 https://github.com/xboot/aidbg），但是它需要手工飞两根线来让AI能通过继电器模块来开关板子的上下电，实在是太麻烦了，而且让桌面变得很乱。
+
+## 项目设计
+
+因而，设想：
+
+让AI可以从用户的问题描述入手，结合
+- 嘉立创CLI和.eprj3
+- 摄像头视觉输入
+- 改代码 -> 烧录 -> 读串口 闭环
+来自主推断硬件问题，解决软件问题，直到板子调通
+
+同时最好加入一个硬件中间件，让：
+- Agent可以直接开关USB口的输出
+- Agent可以读USB口内嵌的电压、电流监测
+- Agent可以 输入输出更多开关量
+
+## 预期目标
+
+1. 让不熟悉硬件的软件开发者、学生，轻松上手硬件开发的一个Agent Skill + 一个硬件中间件
+2. 多路可开关的USB输出和干接点输出，可得到电压电流。让Agent能够控制现实世界中的硬件
+3. 这个硬件中间件本身的固件，也可由专项CLI scripts流程，由Agent闭环烧录。这个中间件本身的硬件设计，也高度由Agent+人协同的开发
+```
+
 这是一个灵感源自 https://github.com/xboot/aidbg 的项目
 
 硬件类似于：
@@ -74,7 +113,7 @@ Agent通过命令来和板子进行交互，实现Agent in the Loop闭环全自�
 主要逻辑： `Core/Src/app_main`
 硬件层： `Core/Src/hal`
 
-USB：板载 USB 口跑 CDC 虚拟串口，同一口可触发 DFU 烧录；Agent 接口走 JSON-RPC 2.0 NDJSON：`tools/robolink.py` 薄脚本 + `.agents/skills/robolink/SKILL.md`，路线见 [.agents/notes/decisions/软件产品规划.md](.agents/notes/decisions/软件产品规划.md)
+USB：板载 USB 口跑 CDC 虚拟串口，同一口可触发 DFU 烧录
 
 ## 路线图
 

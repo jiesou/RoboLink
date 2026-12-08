@@ -1,8 +1,24 @@
 #pragma once
-#include <stdint.h>
-
-#define WS2812_COUNT 9
+#include "firmware_config.h"
 
 void ws2812_init(void);
-/* number 为语义编号 1-9（1-5=X0-X4，6-9=CH0-CH3），内部换算物理像素 */
-void ws2812_set(uint8_t number, uint8_t rgb[3]);
+void ws2812_set(uint8_t group, uint8_t index, uint8_t rgb[3]);
+
+static inline void ws2812_set_warn(uint8_t group, uint8_t index)
+{
+    uint8_t rgb[3] = {255, 0, 0};
+    ws2812_set(group, index, rgb);
+}
+
+static inline void ws2812_set_powering(uint8_t group, uint8_t index)
+{
+    uint8_t rgb[3] = {0, 255, 0};
+    ws2812_set(group, index, rgb);
+}
+
+static inline void ws2812_set_shutting(uint8_t group, uint8_t index)
+{
+    uint8_t rgb[3] = {0, 0, 255};
+    ws2812_set(group, index, rgb);
+}
+
