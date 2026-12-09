@@ -1,62 +1,64 @@
 ---
 name: embedded-debug
-description: "USE when 需要读串口日志、复位或烧录目标板。"
+description: "USE when 需要对目标板 build、upload、monitor 或逐外设验证时。"
 disable-model-invocation: true
 ---
 
-# 嵌入式调试
+# embedded-debug
 
-核心思路：后台 `cat` 把串口写进文件，LLM 按需读文件，其余全交给 `openocd`。
+## build & upload & monitor
 
-## 典型流程
+入口：三个 label、两个脚本
 
-1. 找串口 → 2. 起守护进程 → 3. 复位设备 → 4. 读日志
+`.vscode/tasks.json` 定死当前工程的实际工具链：每条 `"type": "shell"`，一条 label 一条命令。
 
-## 找串口
+- `build`：工程根的 `scripts/build.py`
+- `upload`：工程根的 `scripts/upload.py`
+- `monitor`：人在 VS Code 里跑，或把该条命令拿出来在终端跑
 
-```bash
-ls /dev/ttyUSB* /dev/ttyACM* /dev/serial/by-id/* 2>/dev/null
-```
+两个脚本的源头在本 skill 的 `scripts/` 下。新工程定死三个 label 时，把 `build.py`、`upload.py` 一起 `cp` 到工程根的 `scripts/`（目录没有就先建），不要直接跑 skill 里的那份；之后改脚本改 skill 里那份，再拷过去，别两边各改一份。拷进工程之后：以脚本所在目录的上一级为工程根，按 label 取命令，展开 `${workspaceFolder}`，在工程根执行，原样转发退出码。找不到 label 或文件退 2 并提示先写 tasks.json，不猜工具链。
 
-## 起守护进程
+- 扩展生成的桩不能盲跑：ESP-IDF 扩展写的是 `"command": "echo ${input:...}"`，真动作在 `inputs` 里由扩展执行。脚本见到 `${input:` 直接退 2，把真命令写死进 label，或直接在终端跑工具链原命令。
+- CubeMX 的「生成代码」不做成任务，与 CMake 的 generate 分开，见 [stm.md](references/stm.md)。
+- [TODO] 脚本不处理 `options.env` / `options.cwd`（本仓 tasks.json 的 PATH 就在 env 里），命令依赖它们为空时先改写成自带全路径再定死；Windows 下 `shell=True` 走 cmd，powershell 的命令另写一版。
 
-```bash
-fuser -k /dev/ttyACM0 2>/dev/null; while :; do stty -F /dev/ttyACM0 115200 raw -echo 2>/dev/null && cat /dev/ttyACM0 | while read -r line; do printf '[%s] %s\n' "$(date +%H:%M:%S)" "$line"; done; sleep 1; done >> /tmp/ser.log 2>&1 &
-```
+## 串口
 
-## 复位设备（想看启动输出必须做）
+monitor 与 upload 都交工具链自己跑，不引 pyserial、不自己开串口：`pio device monitor`、`idf.py monitor`、`arduino-cli monitor -p <口>`、`arduino-cli upload`。
 
-**设备复位前，串口通常一片空白。** 起完守护进程后，总要复位一次目标板。
+认口按产品串或 VID/PID，不按 `COM3` / `ttyACM0` 这类号——号会变。
 
-ARM Cortex-M，走 CMSIS-DAP / ST-LINK（OpenOCD SWD 复位）：
+- 三平台：`arduino-cli board list --format json`（带 `vid` / `pid` / `serialNumber`）
+- Windows：`Get-PnpDevice -Class Ports`；只要名字用 `[System.IO.Ports.SerialPort]::GetPortNames()`；最底层 `reg query HKLM\HARDWARE\DEVICEMAP\SERIALCOMM`
+- macOS：`/dev/cu.*`（不是 `tty.*`）
+- Linux：`/dev/serial/by-id/`
 
-```bash
-openocd -s /usr/share/openocd/scripts -f interface/cmsis-dap.cfg -f target/stm32f4x.cfg -c "init" -c "reset run" -c "exit"
-```
+- **设备复位前，串口通常一片空白。** 先起 monitor（或已有稿的后台守护进程，退路见 [stm.md](references/stm.md)），再复位一次目标板，才看得到启动输出。
+- 驱动按芯片装，不为了一颗 CH340 去装整套工具链：CH340/CH343 用 WCH 的 CH341SER 安装包，CP210x 用 Silicon Labs 的 VCP 包，ESP-IDF 环境用 `eim install-drivers`。口被别的程序占着时报的是「打不开」，不是「找不到」。
 
-把 `interface/cmsis-dap.cfg` 换成 `interface/stlink-v2.cfg` 等；`target/stm32f4x.cfg` 换成你 MCU 对应的配置。
+## 引脚真相
 
-## 读日志
+板子只有立创 CLI：`lceda-pro open --path <工程>`，网表即引脚事实。PowerShell 抓不到它的 stdout，要 `| Out-String` 或 `Start-Process -Wait -RedirectStandardOutput`。工程里已有的引脚文件是图纸的影子，与网表对不上时以网表为准：
 
-```bash
-tail -50 /tmp/ser.log; : > /tmp/ser.log  # 读完就清空，下次读到的全是新内容
-```
+- 小工程：`include/pins.h`
+- IDF 工程：`main/boards/<板>/config.h`
+- STM32 不另写 `pins.h`：CubeMX 把 `.ioc` 的 GPIO_Label 变成 `XXX_Pin` / `XXX_GPIO_Port` 宏
 
-## 发命令
+[TODO] `lceda-pro` 用哪条命令导出网表/引脚还没定（`open --path` 只开会话）；定下来前以工程现有引脚文件 + `.ioc` 为准。
 
-```bash
-printf 'AT\r\n' > /dev/ttyACM0
-```
+## 逐外设判据
 
-## 停止
+不写测试、不建断言层。只写这一步该看到什么，看到就过；缺项算没验。
 
-```bash
-fuser -k /dev/ttyACM0 2>/dev/null
-kill -9 $(lsof -t /tmp/ser.log) 2>/dev/null
-```
+- I2C 器件：扫出地址表，读数随动作变（agent 读设备打印）
+- 继电器/通道：吸合声 + 负载电流变化（人 + agent）
+- 灯、蜂鸣器：亮/响（人看一眼）
+- 数字输入：短接后读回翻转（人配合一次）
+- USB CDC：枚举出产品串 + 启动行（agent 读打印）
+- ADC 采样：与万用表同量级（人一次）
 
-## 崩溃日志解析
+## 按工具链读 references
 
-- **ESP32**：`Guru Meditation Error: Core 0 panic'ed` → dump 里的 PC/LR → `xtensa-esp32-elf-addr2line -e build/firmware.elf <地址>`
-- **STM32 + CmBacktrace**：寄存器 dump → `addr2line -e build/projectname.elf -a -f <pc> <lr>`
-- **裸 Cortex-M**：栈上有异常帧 `r0,r1,r2,r3,r12,lr,pc,xpsr`；读 `0xE000ED28` 处的 SCB CFSR
+- STM32 / CubeMX / CMake：[stm.md](references/stm.md)
+- ESP32 · PlatformIO：[platformio.md](references/platformio.md)
+- ESP32 · IDF（`idf.py`、eim、扩展生成的 tasks）：[espressif-idf.md](references/espressif-idf.md)

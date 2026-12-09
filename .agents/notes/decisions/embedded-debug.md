@@ -4,9 +4,9 @@
 
 ## 一份 skill
 
-`skills/embedded-debug/SKILL.md`，正文要求很简短；按工具链分 references：`espressif-idf.md`、`stm.md`、`platformio.md`、`arduino-cli.md`、`others.md`。
+`skills/embedded-debug/SKILL.md`，正文要求很简短；按样板表三行拆三份 references，样式完全一致（样板 / 引脚 / build & upload & monitor / 崩溃四节同序）：`stm.md`、`platformio.md`、`espressif-idf.md`。
 
-它不排流程，是散装的事实：图纸、平台、引脚、外设层、编烧看、验、崩溃，卡在哪读哪段。
+它不排流程，是散装的事实：图纸、平台、引脚、外设层、build/upload/monitor、验、崩溃，卡在哪读哪段。
 
 ## 平台
 
@@ -28,12 +28,10 @@
 
 不引 pyserial，也不自己开串口。monitor 与 upload 都交工具链自己：`pio device monitor`、`idf.py monitor`、`arduino-cli monitor -p <口>`、`arduino-cli upload`。
 
-| 系统 | 枚举口 |
-|---|---|
-| 三平台 | `arduino-cli board list --format json`（带 `vid` / `pid` / `serialNumber`） |
-| Windows | `Get-PnpDevice -Class Ports`；只要名字用 `[System.IO.Ports.SerialPort]::GetPortNames()`；最底层 `reg query HKLM\HARDWARE\DEVICEMAP\SERIALCOMM` |
-| macOS | `/dev/cu.*`（不是 `tty.*`） |
-| Linux | `/dev/serial/by-id/` |
+- 三平台：`arduino-cli board list --format json`（带 `vid` / `pid` / `serialNumber`）
+- Windows：`Get-PnpDevice -Class Ports`；只要名字用 `[System.IO.Ports.SerialPort]::GetPortNames()`；最底层 `reg query HKLM\HARDWARE\DEVICEMAP\SERIALCOMM`
+- macOS：`/dev/cu.*`（不是 `tty.*`）
+- Linux：`/dev/serial/by-id/`
 
 认口按产品串或 VID/PID，不按 `COM3` / `ttyACM0`：号会变。
 
@@ -43,16 +41,18 @@
 
 ## 判据
 
-不写测试、不建断言层。只写这一步该看到什么，看到就过；缺项算没验。
+判据是原则，不是逐外设的清单：验一个外设，验的是「它会变」，不是「它停在哪」。看到变化才算过，没看到就是没验。
 
-| 外设 | 该看到 | 谁验 |
-|---|---|---|
-| I2C 器件 | 扫出地址表，读数随动作变 | agent 读设备打印 |
-| 继电器/通道 | 吸合声 + 负载电流变化 | 人 + agent |
-| 灯、蜂鸣器 | 亮/响 | 人看一眼 |
-| 数字输入 | 短接后读回翻转 | 人配合一次 |
-| USB CDC | 枚举出产品串 + 启动行 | agent 读打印 |
-| ADC 采样 | 与万用表同量级 | 人一次 |
+- 观察者默认是 Agent：Agent 能自己看的（串口流、画面）就自己看，不推给人。
+
+- 输出要切换：灯要高低电平来回翻，继电器要吸合再释放，WS2812 要每种颜色过一遍。只亮一次、只停在开或关，不算验过。
+- 输入要实时流出来：数据持续从串口出，按钮一按，那一路立刻从 1 变 0。
+- 不许守候：“监听30秒XXX数据”没有意义，浪费时间而且你大概率抓不到
+
+- 要人配合的先提醒：要人摆摄像头，先让用户弄好再开始。
+- 靠画面观察的，开工前先确认 vision 那条路走得通（skill 可用），走不通就换别的观察手段，别验到一半才发现看不见。
+
+实现（怎么把串口实时摆到人眼前）另定。
 
 ## 真相来源
 
@@ -62,17 +62,15 @@
 
 CubeMX 的「生成代码」不做成任务，与 CMake 的 generate 分开。
 
-## 样板
+## Examples 演练场
 
-| 平台 | 现成的样子 |
-|---|---|
-| STM32 | 本仓 `Core/Src/app_main/` 加 `app_main/hal/` |
-| ESP32 · PIO | `ESPCanvas`（esp32dev，11 对外设文件，`xxx_init()` + `xxx_update()`，`main` 只串流程） |
-| ESP32 · IDF | 小智 `xiaozhi-esp32`（引脚在 `main/boards/<板>/config.h`，选板走 `idf.py menuconfig` 的 `BOARD_TYPE`，没有 tasks.json） |
+- STM32：本仓 `Core/Src/app_main/` 加 `app_main/hal/`
+- ESP32 · PIO：`ESPCanvas`（esp32dev，11 对外设文件，`xxx_init()` + `xxx_update()`，`main` 只串流程）
+- ESP32 · IDF：小智 `xiaozhi-esp32`（引脚在 `main/boards/<板>/config.h`，选板走 `idf.py menuconfig` 的 `BOARD_TYPE`，没有 tasks.json）
 
-## 演练
+## 基于实战优化 Skill
 
-skill 改完必须用干净 session 走一遍，不是自己读一遍：
+skill 改完用干净 session 走一遍，不是自己读一遍：
 
 ```bash
 cd <工程> && HOME=/tmp/agents/skill-home dsh headless --approval-policy never "<任务>"

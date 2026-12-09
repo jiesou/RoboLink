@@ -2,7 +2,7 @@
   "version": "2.0.0",
   "tasks": [
     {
-      "label": "Build",
+      "label": "build",
       "type": "shell",
       "command": "cube cmake --build --preset Release",
       "options": {
@@ -21,7 +21,7 @@
       }
     },
     {
-      "label": "Flash",
+      "label": "flash-swd",
       "type": "shell",
       "command": "openocd -f interface/cmsis-dap.cfg -f target/stm32f1x.cfg -c \"program build/Release/RoboLink.elf verify reset exit\"",
       "options": {
@@ -37,7 +37,7 @@
       }
     },
     {
-      "label": "Flash Bootloader",
+      "label": "flash-bootloader",
       "type": "shell",
       "command": "openocd -f interface/cmsis-dap.cfg -f target/stm32f1x.cfg -c \"program scripts/bootloader/generic_boot20_pc13_12m.bin 0x08000000 verify reset exit\"",
       "options": {
@@ -53,7 +53,7 @@
       }
     },
     {
-      "label": "Flash USB",
+      "label": "upload",
       "type": "shell",
       "command": "dev=$(ls /dev/serial/by-id/usb-RoboLink_* 2>/dev/null | head -1); [ -n \"$dev\" ] || { echo 'RoboLink CDC not found, is the board connected?'; exit 1; }; arduino-cli upload -p \"$(readlink -f \"$dev\")\" -b STMicroelectronics:stm32:GenF1:upload_method=dfu2Method --input-file build/Release/RoboLink.bin",
       "options": {
@@ -69,7 +69,7 @@
       }
     },
     {
-      "label": "Monitor",
+      "label": "monitor",
       "type": "shell",
       "command": "dev=$(ls /dev/serial/by-id/usb-RoboLink_* 2>/dev/null | head -1); [ -n \"$dev\" ] || { echo 'RoboLink CDC not found, is the board connected?'; exit 1; }; exec tio \"$dev\" -b 115200",
       "options": {
@@ -86,11 +86,11 @@
       }
     },
     {
-      "label": "Build, Flash and Monitor",
+      "label": "build, flash-swd and monitor",
       "dependsOn": [
-        "Build",
-        "Flash",
-        "Monitor"
+        "build",
+        "flash-swd",
+        "monitor"
       ],
       "dependsOrder": "sequence",
       "group": {
