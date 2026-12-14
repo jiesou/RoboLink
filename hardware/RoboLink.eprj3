@@ -1,0 +1,605 @@
+{
+  "name": "RoboLink",
+  "owner_uuid": "0819f05c4eef4c71ace90d822a990e87",
+  "creator_uuid": "0819f05c4eef4c71ace90d822a990e87",
+  "created_at": "2026-12-13 20:54:21",
+  "updated_at": "2026-12-13 20:54:21",
+  "modifier_uuid": "0819f05c4eef4c71ace90d822a990e87",
+  "content": "",
+  "archive": false,
+  "cbb_project": 0,
+  "thumb": "",
+  "ticket": 1,
+  "g_ticket": 1,
+  "boards": [],
+  "block_symbol_attrs_groups": {},
+  "default_sheet": "b9ab0fbd47e98091",
+  "branch_uuid": "",
+  "pcb_count": 0,
+  "format": "folder",
+  "config": {
+    "defaultSheet": "b9ab0fbd47e98091",
+    "settings": {
+      "UNIVERSAL": {
+        "dataType": "UNIVERSAL",
+        "data": {
+          "allowLibRename": false,
+          "defaultNetName": true,
+          "wireMultipleNet": true,
+          "netFlagCrossLayerConnection": true,
+          "netLabelCrossPageConnection": true,
+          "busGenerateNetClass": true,
+          "relevanceDisplayRow": "SINGLE",
+          "relevanceBelongSchPage": "NAME",
+          "relevanceLocation": "ZONE",
+          "multipartCrossLayer": true,
+          "nonElectronicAddIntoBom": false,
+          "nonElectronicUpdatePcb": false
+        }
+      }
+    }
+  },
+  "profile": {
+    "boards": {
+      "f79fa1fca958d896": {
+        "uuid": "f79fa1fca958d896",
+        "title": "STM32F103 最小系统",
+        "zIndex": 1
+      },
+      "8ad91da322ef996c": {
+        "uuid": "8ad91da322ef996c",
+        "title": "STM32F103 最小系统",
+        "zIndex": 1
+      },
+      "7a65b004753d6c94": {
+        "uuid": "7a65b004753d6c94",
+        "title": "STM32F103 最小系统",
+        "zIndex": 1
+      },
+      "719b94a7feb834ac": {
+        "uuid": "719b94a7feb834ac",
+        "title": "STM32F103 最小系统",
+        "zIndex": 1
+      },
+      "e351abe61d575ba0": {
+        "uuid": "e351abe61d575ba0",
+        "title": "STM32F103 最小系统_1",
+        "zIndex": 1
+      },
+      "db9bee334311210f": {
+        "uuid": "db9bee334311210f",
+        "title": "STM32F103 最小系统",
+        "zIndex": 1
+      },
+      "6d9013ca63821085": {
+        "uuid": "6d9013ca63821085",
+        "title": "STM32F103 最小系统",
+        "zIndex": 1
+      },
+      "ea211b497821d60d": {
+        "uuid": "ea211b497821d60d",
+        "title": "STM32F103 最小系统_1",
+        "zIndex": 1
+      },
+      "e384e2277bb7e3ed": {
+        "uuid": "e384e2277bb7e3ed",
+        "title": "STM32F103 最小系统",
+        "zIndex": 1
+      },
+      "3c895175e2c8b3e3": {
+        "uuid": "3c895175e2c8b3e3",
+        "title": "STM32F103 最小系统",
+        "zIndex": 1
+      },
+      "05a7326205704b2e": {
+        "uuid": "05a7326205704b2e",
+        "title": "Board1",
+        "zIndex": 1
+      },
+      "83fc2d94e2f233ed": {
+        "uuid": "83fc2d94e2f233ed",
+        "title": "STM32F103 最小系统_1",
+        "zIndex": 1
+      },
+      "785ae9a262adca78": {
+        "uuid": "785ae9a262adca78",
+        "title": "USB TypeC 16P",
+        "zIndex": 1
+      }
+    },
+    "schematics": {
+      "d55d63bf2fca8861": {
+        "uuid": "d55d63bf2fca8861",
+        "name": "STM32F103 最小系统",
+        "board": "f79fa1fca958d896",
+        "source": "06e6a3e451d13d9c|82685207dc154f8789ae5bfb722d7b1d",
+        "version": "1794992532620",
+        "updateTime": 1794992532620
+      },
+      "845aa9dff683ab5f": {
+        "uuid": "845aa9dff683ab5f",
+        "name": "STM32F103 最小系统",
+        "board": "8ad91da322ef996c",
+        "source": "06e6a3e451d13d9c|82685207dc154f8789ae5bfb722d7b1d",
+        "version": "1794280947463",
+        "updateTime": 1794280947463
+      },
+      "af9b6e77a84b35e9": {
+        "uuid": "af9b6e77a84b35e9",
+        "name": "STM32F103 最小系统_old",
+        "board": "",
+        "source": "",
+        "version": "1794222247192",
+        "updateTime": 1794222247192
+      },
+      "0ae02c20d49b1618": {
+        "uuid": "0ae02c20d49b1618",
+        "name": "STM32F103 最小系统",
+        "board": "7a65b004753d6c94",
+        "source": "06e6a3e451d13d9c|82685207dc154f8789ae5bfb722d7b1d",
+        "version": "1794222739716",
+        "updateTime": 1794222739716
+      },
+      "1e03e606459037a1": {
+        "uuid": "1e03e606459037a1",
+        "name": "STM32F103 最小系统",
+        "board": "719b94a7feb834ac",
+        "source": "06e6a3e451d13d9c|82685207dc154f8789ae5bfb722d7b1d",
+        "version": "1794221834853",
+        "updateTime": 1794221834853
+      },
+      "4f89e84556031cc0": {
+        "uuid": "4f89e84556031cc0",
+        "name": "STM32F103 最小系统_1",
+        "board": "e351abe61d575ba0",
+        "source": "06e6a3e451d13d9c|82685207dc154f8789ae5bfb722d7b1d",
+        "version": "1794221839287",
+        "updateTime": 1794221839287
+      },
+      "2537954e876889ca": {
+        "uuid": "2537954e876889ca",
+        "name": "STM32F103 最小系统",
+        "board": "6d9013ca63821085",
+        "source": "06e6a3e451d13d9c|82685207dc154f8789ae5bfb722d7b1d",
+        "version": "1794221733445",
+        "updateTime": 1794221733445
+      },
+      "81beb93bb86ae76f": {
+        "uuid": "81beb93bb86ae76f",
+        "name": "STM32F103 最小系统_1",
+        "board": "ea211b497821d60d",
+        "source": "06e6a3e451d13d9c|82685207dc154f8789ae5bfb722d7b1d",
+        "version": "1794207132674",
+        "updateTime": 1794207132674
+      },
+      "19f1d38db5dc37b8": {
+        "uuid": "19f1d38db5dc37b8",
+        "name": "STM32F103 最小系统",
+        "board": "e384e2277bb7e3ed",
+        "source": "06e6a3e451d13d9c|82685207dc154f8789ae5bfb722d7b1d",
+        "version": "1794207127948",
+        "updateTime": 1794207127948
+      },
+      "696285b9a4557b9f": {
+        "uuid": "696285b9a4557b9f",
+        "name": "STM32F103 最小系统",
+        "board": "3c895175e2c8b3e3",
+        "source": "06e6a3e451d13d9c|82685207dc154f8789ae5bfb722d7b1d",
+        "version": "1794142441380",
+        "updateTime": 1794142441380
+      },
+      "c7a4332fddeec0f3": {
+        "uuid": "c7a4332fddeec0f3",
+        "name": "Schematic1",
+        "board": "05a7326205704b2e",
+        "source": "",
+        "version": "1794397686984",
+        "updateTime": 1794397686984
+      },
+      "d558b9151bc31e21": {
+        "uuid": "d558b9151bc31e21",
+        "name": "STM32F103 最小系统",
+        "board": "db9bee334311210f",
+        "source": "06e6a3e451d13d9c|82685207dc154f8789ae5bfb722d7b1d",
+        "version": "1794222352565",
+        "updateTime": 1794222352565
+      },
+      "2cedc7a30abcd024": {
+        "uuid": "2cedc7a30abcd024",
+        "name": "STM32F103 最小系统_1",
+        "board": "83fc2d94e2f233ed",
+        "source": "06e6a3e451d13d9c|82685207dc154f8789ae5bfb722d7b1d",
+        "version": "1794222357249",
+        "updateTime": 1794222357249
+      },
+      "66e5b25b0e9cd172": {
+        "uuid": "66e5b25b0e9cd172",
+        "name": "USB TypeC 16P",
+        "board": "785ae9a262adca78",
+        "source": "6c7fc2dd80d5bf25|77781fd028c84c9888d672af19a5dbb5",
+        "version": "1771570779743",
+        "updateTime": 1794313369950
+      }
+    },
+    "sheets": {
+      "8d8c822035b1fac5": {
+        "uuid": "8d8c822035b1fac5",
+        "title": "P1",
+        "schematic_uuid": "c7a4332fddeec0f3",
+        "zIndex": 1,
+        "source": "",
+        "version": "1796383430065",
+        "updateTime": 1796383430065
+      },
+      "efc360d0c48c5dac": {
+        "uuid": "efc360d0c48c5dac",
+        "title": "P1",
+        "schematic_uuid": "d55d63bf2fca8861",
+        "zIndex": 1,
+        "source": "f5f19f2479e5d49e|82685207dc154f8789ae5bfb722d7b1d",
+        "version": "1794222187899",
+        "updateTime": 1794281163631
+      },
+      "e3d17f08def9803b": {
+        "uuid": "e3d17f08def9803b",
+        "title": "P1",
+        "schematic_uuid": "845aa9dff683ab5f",
+        "zIndex": 1,
+        "source": "f5f19f2479e5d49e|82685207dc154f8789ae5bfb722d7b1d",
+        "version": "1794280947453",
+        "updateTime": 1794280947453
+      },
+      "5a268cf9b0c73bde": {
+        "uuid": "5a268cf9b0c73bde",
+        "title": "P1",
+        "schematic_uuid": "1e03e606459037a1",
+        "zIndex": 1,
+        "source": "f5f19f2479e5d49e|82685207dc154f8789ae5bfb722d7b1d",
+        "version": "1794228499030",
+        "updateTime": 1794228499030
+      },
+      "41db42ca2e3e26ee": {
+        "uuid": "41db42ca2e3e26ee",
+        "title": "P1",
+        "schematic_uuid": "4f89e84556031cc0",
+        "zIndex": 1,
+        "source": "f5f19f2479e5d49e|82685207dc154f8789ae5bfb722d7b1d",
+        "version": "1794228499208",
+        "updateTime": 1794228499208
+      },
+      "12d0c52a859cc744": {
+        "uuid": "12d0c52a859cc744",
+        "title": "P1",
+        "schematic_uuid": "0ae02c20d49b1618",
+        "zIndex": 1,
+        "source": "f5f19f2479e5d49e|82685207dc154f8789ae5bfb722d7b1d",
+        "version": "1794222739703",
+        "updateTime": 1794222739703
+      },
+      "2982f232e432d380": {
+        "uuid": "2982f232e432d380",
+        "title": "P1",
+        "schematic_uuid": "af9b6e77a84b35e9",
+        "zIndex": 1,
+        "source": "f5f19f2479e5d49e|82685207dc154f8789ae5bfb722d7b1d",
+        "version": "1794222247168",
+        "updateTime": 1794222247168
+      },
+      "216ca46d1693e1c0": {
+        "uuid": "216ca46d1693e1c0",
+        "title": "P1",
+        "schematic_uuid": "81beb93bb86ae76f",
+        "zIndex": 1,
+        "source": "f5f19f2479e5d49e|82685207dc154f8789ae5bfb722d7b1d",
+        "version": "1794207132665",
+        "updateTime": 1794207132665
+      },
+      "33973cf247e4fd6f": {
+        "uuid": "33973cf247e4fd6f",
+        "title": "P1",
+        "schematic_uuid": "2537954e876889ca",
+        "zIndex": 1,
+        "source": "f5f19f2479e5d49e|82685207dc154f8789ae5bfb722d7b1d",
+        "version": "1794221733434",
+        "updateTime": 1794221733434
+      },
+      "4404d952ebac6637": {
+        "uuid": "4404d952ebac6637",
+        "title": "P1",
+        "schematic_uuid": "19f1d38db5dc37b8",
+        "zIndex": 1,
+        "source": "f5f19f2479e5d49e|82685207dc154f8789ae5bfb722d7b1d",
+        "version": "1794207127935",
+        "updateTime": 1794207127935
+      },
+      "b169a546a05d0f8c": {
+        "uuid": "b169a546a05d0f8c",
+        "title": "P1",
+        "schematic_uuid": "696285b9a4557b9f",
+        "zIndex": 1,
+        "source": "f5f19f2479e5d49e|82685207dc154f8789ae5bfb722d7b1d",
+        "version": "1794142441375",
+        "updateTime": 1794142441375
+      },
+      "4b4144a2c9f09726": {
+        "uuid": "4b4144a2c9f09726",
+        "title": "P1",
+        "schematic_uuid": "d558b9151bc31e21",
+        "zIndex": 1,
+        "source": "f5f19f2479e5d49e|82685207dc154f8789ae5bfb722d7b1d",
+        "version": "1794222352553",
+        "updateTime": 1794222352553
+      },
+      "04bc313d116b8c72": {
+        "uuid": "04bc313d116b8c72",
+        "title": "P1",
+        "schematic_uuid": "2cedc7a30abcd024",
+        "zIndex": 1,
+        "source": "f5f19f2479e5d49e|82685207dc154f8789ae5bfb722d7b1d",
+        "version": "1794222357238",
+        "updateTime": 1794222357238
+      },
+      "5815d59a0ec16123": {
+        "uuid": "5815d59a0ec16123",
+        "title": "P1",
+        "schematic_uuid": "66e5b25b0e9cd172",
+        "zIndex": 1,
+        "source": "4ff83fecfbd80bfd|77781fd028c84c9888d672af19a5dbb5",
+        "version": "1771570779743",
+        "updateTime": 1794313369950
+      }
+    },
+    "pcbs": {
+      "0f5e325ebe66ff60": {
+        "uuid": "0f5e325ebe66ff60",
+        "title": "PCB1",
+        "board": "05a7326205704b2e",
+        "zIndex": null,
+        "parent_uuid": "",
+        "source": "",
+        "version": "1796383480879",
+        "updateTime": 1796383480879
+      },
+      "50010bb012a5d2ed": {
+        "uuid": "50010bb012a5d2ed",
+        "title": "STM32F103 最小系统",
+        "board": "f79fa1fca958d896",
+        "zIndex": null,
+        "parent_uuid": "",
+        "source": "a2e8337945348896|82685207dc154f8789ae5bfb722d7b1d",
+        "version": "1794222213654",
+        "updateTime": 1794281163632
+      },
+      "c31718ffb19933ab": {
+        "uuid": "c31718ffb19933ab",
+        "title": "STM32F103 最小系统",
+        "board": "8ad91da322ef996c",
+        "zIndex": null,
+        "parent_uuid": "",
+        "source": "a2e8337945348896|82685207dc154f8789ae5bfb722d7b1d",
+        "version": "1794280947480",
+        "updateTime": 1794280947480
+      },
+      "00a79b9096410f3f": {
+        "uuid": "00a79b9096410f3f",
+        "title": "STM32F103 最小系统",
+        "board": "7a65b004753d6c94",
+        "zIndex": null,
+        "parent_uuid": "",
+        "source": "a2e8337945348896|82685207dc154f8789ae5bfb722d7b1d",
+        "version": "1794222739728",
+        "updateTime": 1794222739728
+      },
+      "5f3dc659ec28c144": {
+        "uuid": "5f3dc659ec28c144",
+        "title": "STM32F103 最小系统_old",
+        "board": "",
+        "zIndex": null,
+        "parent_uuid": "",
+        "source": "",
+        "version": "1794222247198",
+        "updateTime": 1794222247198
+      },
+      "29b1c3c9886ccd4e": {
+        "uuid": "29b1c3c9886ccd4e",
+        "title": "STM32F103 最小系统_1",
+        "board": "ea211b497821d60d",
+        "zIndex": null,
+        "parent_uuid": "",
+        "source": "a2e8337945348896|82685207dc154f8789ae5bfb722d7b1d",
+        "version": "1794207132679",
+        "updateTime": 1794207132679
+      },
+      "2eec2a2463e0c241": {
+        "uuid": "2eec2a2463e0c241",
+        "title": "STM32F103 最小系统_1",
+        "board": "e351abe61d575ba0",
+        "zIndex": null,
+        "parent_uuid": "",
+        "source": "a2e8337945348896|82685207dc154f8789ae5bfb722d7b1d",
+        "version": "1794221839294",
+        "updateTime": 1794221839294
+      },
+      "9a7d6a83425d5888": {
+        "uuid": "9a7d6a83425d5888",
+        "title": "STM32F103 最小系统",
+        "board": "719b94a7feb834ac",
+        "zIndex": null,
+        "parent_uuid": "",
+        "source": "a2e8337945348896|82685207dc154f8789ae5bfb722d7b1d",
+        "version": "1794221834860",
+        "updateTime": 1794221834860
+      },
+      "f35a79684acd802d": {
+        "uuid": "f35a79684acd802d",
+        "title": "STM32F103 最小系统",
+        "board": "6d9013ca63821085",
+        "zIndex": null,
+        "parent_uuid": "",
+        "source": "a2e8337945348896|82685207dc154f8789ae5bfb722d7b1d",
+        "version": "1794221733453",
+        "updateTime": 1794221733453
+      },
+      "a9338012e406edea": {
+        "uuid": "a9338012e406edea",
+        "title": "STM32F103 最小系统",
+        "board": "3c895175e2c8b3e3",
+        "zIndex": null,
+        "parent_uuid": "",
+        "source": "a2e8337945348896|82685207dc154f8789ae5bfb722d7b1d",
+        "version": "1794142441388",
+        "updateTime": 1794142441388
+      },
+      "df4d74d786e44e03": {
+        "uuid": "df4d74d786e44e03",
+        "title": "STM32F103 最小系统",
+        "board": "e384e2277bb7e3ed",
+        "zIndex": null,
+        "parent_uuid": "",
+        "source": "a2e8337945348896|82685207dc154f8789ae5bfb722d7b1d",
+        "version": "1794207127958",
+        "updateTime": 1794207127958
+      },
+      "f5510046e4bafd77": {
+        "uuid": "f5510046e4bafd77",
+        "title": "STM32F103 最小系统",
+        "board": "db9bee334311210f",
+        "zIndex": null,
+        "parent_uuid": "",
+        "source": "a2e8337945348896|82685207dc154f8789ae5bfb722d7b1d",
+        "version": "1794222352584",
+        "updateTime": 1794222352584
+      },
+      "fab064647eadcaa0": {
+        "uuid": "fab064647eadcaa0",
+        "title": "STM32F103 最小系统_1",
+        "board": "83fc2d94e2f233ed",
+        "zIndex": null,
+        "parent_uuid": "",
+        "source": "a2e8337945348896|82685207dc154f8789ae5bfb722d7b1d",
+        "version": "1794222357258",
+        "updateTime": 1794222357258
+      },
+      "cc7c181debb33b0c": {
+        "uuid": "cc7c181debb33b0c",
+        "title": "USB TypeC 16P",
+        "board": "785ae9a262adca78",
+        "zIndex": null,
+        "parent_uuid": "",
+        "source": "5041ccce05f8d92b|77781fd028c84c9888d672af19a5dbb5",
+        "version": "1771570982812",
+        "updateTime": 1794313369951
+      }
+    },
+    "panels": {
+      "7816685633f948c9": {
+        "uuid": "7816685633f948c9",
+        "title": "Panel1",
+        "zIndex": null
+      }
+    },
+    "blockSymbols": {
+      "d575edee9e7a82b5": {
+        "uuid": "d575edee9e7a82b5",
+        "title": "STM32F103 最小系统",
+        "docType": 17,
+        "source": "4aed17de911f73a0|82685207dc154f8789ae5bfb722d7b1d",
+        "version": "1771751722576",
+        "updateTime": 1794281163633
+      },
+      "0f36c2bb18630ae7": {
+        "uuid": "0f36c2bb18630ae7",
+        "title": "STM32F103 最小系统",
+        "docType": 17,
+        "source": "4aed17de911f73a0|82685207dc154f8789ae5bfb722d7b1d",
+        "version": "1794280947499",
+        "updateTime": 1794280947499
+      },
+      "dbb1ccc768ed051c": {
+        "uuid": "dbb1ccc768ed051c",
+        "title": "STM32F103 最小系统",
+        "docType": 17,
+        "source": "4aed17de911f73a0|82685207dc154f8789ae5bfb722d7b1d",
+        "version": "1794222739738",
+        "updateTime": 1794222739738
+      },
+      "6e62297b48851fb4": {
+        "uuid": "6e62297b48851fb4",
+        "title": "STM32F103 最小系统",
+        "docType": 17,
+        "source": "4aed17de911f73a0|82685207dc154f8789ae5bfb722d7b1d",
+        "version": "1794222352595",
+        "updateTime": 1794222352595
+      },
+      "7f33a0002125aca5": {
+        "uuid": "7f33a0002125aca5",
+        "title": "STM32F103 最小系统",
+        "docType": 17,
+        "source": "4aed17de911f73a0|82685207dc154f8789ae5bfb722d7b1d",
+        "version": "1794221834866",
+        "updateTime": 1794221834866
+      },
+      "4e68c93bcf236be8": {
+        "uuid": "4e68c93bcf236be8",
+        "title": "STM32F103 最小系统_1",
+        "docType": 17,
+        "source": "4aed17de911f73a0|82685207dc154f8789ae5bfb722d7b1d",
+        "version": "1794221839302",
+        "updateTime": 1794221839302
+      },
+      "77e60da88c3d784e": {
+        "uuid": "77e60da88c3d784e",
+        "title": "STM32F103 最小系统",
+        "docType": 17,
+        "source": "4aed17de911f73a0|82685207dc154f8789ae5bfb722d7b1d",
+        "version": "1794221733461",
+        "updateTime": 1794221733461
+      },
+      "2980e45e8edbc531": {
+        "uuid": "2980e45e8edbc531",
+        "title": "STM32F103 最小系统_1",
+        "docType": 17,
+        "source": "4aed17de911f73a0|82685207dc154f8789ae5bfb722d7b1d",
+        "version": "1794207132694",
+        "updateTime": 1794207132694
+      },
+      "ce2d476d1bcbec9d": {
+        "uuid": "ce2d476d1bcbec9d",
+        "title": "STM32F103 最小系统",
+        "docType": 17,
+        "source": "4aed17de911f73a0|82685207dc154f8789ae5bfb722d7b1d",
+        "version": "1794207127963",
+        "updateTime": 1794207127963
+      },
+      "584f2cc6fd330175": {
+        "uuid": "584f2cc6fd330175",
+        "title": "STM32F103 最小系统",
+        "docType": 17,
+        "source": "4aed17de911f73a0|82685207dc154f8789ae5bfb722d7b1d",
+        "version": "1794142441395",
+        "updateTime": 1794142441395
+      },
+      "697d98b492f23420": {
+        "uuid": "697d98b492f23420",
+        "title": "STM32F103 最小系统_1",
+        "docType": 17,
+        "source": "4aed17de911f73a0|82685207dc154f8789ae5bfb722d7b1d",
+        "version": "1794222357266",
+        "updateTime": 1794222357266
+      },
+      "d6ff8b83a63df29a": {
+        "uuid": "d6ff8b83a63df29a",
+        "title": "USB TypeC 16P",
+        "docType": 17,
+        "source": "8b07529912bbcae8|77781fd028c84c9888d672af19a5dbb5",
+        "version": "1771568957735",
+        "updateTime": 1794313369952
+      }
+    },
+    "owner": {
+      "uuid": "/var/home/chen/Documents/LCEDA-Pro/projects/",
+      "username": "",
+      "nickname": ""
+    }
+  }
+}
