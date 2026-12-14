@@ -7,8 +7,9 @@ import subprocess
 import sys
 import termios
 import time
+from pathlib import Path
 
-binary = sys.argv[1] if len(sys.argv) > 1 else "build/Release/RoboLink.bin"
+binary = sys.argv[1] if len(sys.argv) > 1 else Path(__file__).resolve().parents[1] / "build/Release/RoboLink.bin"
 libc = ctypes.CDLL("libc.so.6", use_errno=True)
 TIOCCLRITTY = 0x5407
 

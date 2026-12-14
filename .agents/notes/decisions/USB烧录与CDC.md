@@ -22,7 +22,7 @@
 
 ## 链接地址
 
-应用固件从 `0x08002000` 起：`STM32F103xx_FLASH.ld` 的 `FLASH ORIGIN`、启动文件向量表地址、`SystemInit()` 里的 `SCB->VTOR` 一起改。
+应用固件从 `0x08002000` 起：`firmware/STM32F103xx_FLASH.ld` 的 `FLASH ORIGIN`、启动文件向量表地址、`SystemInit()` 里的 `SCB->VTOR` 一起改。
 
 ## 工具
 

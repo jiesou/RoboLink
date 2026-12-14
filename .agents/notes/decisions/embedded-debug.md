@@ -37,7 +37,7 @@
 
 驱动按芯片装，不为了一颗 CH340 去装整套工具链：CH340/CH343 用 WCH 的 CH341SER 安装包，CP210x 用 Silicon Labs 的 VCP 包。口被别的程序占着（串口助手、另开的 monitor）时报的是「打不开」，不是「找不到」。
 
-`scripts/flash_usb.py`（termios + by-id）留作没装 arduino-cli 的退路，不进 skill 正文。
+`firmware/scripts/flash_usb.py`（termios + by-id）留作没装 arduino-cli 的退路，不进 skill 正文。
 
 ## 判据
 
@@ -64,7 +64,7 @@ CubeMX 的「生成代码」不做成任务，与 CMake 的 generate 分开。
 
 ## Examples 演练场
 
-- STM32：本仓 `Core/Src/app_main/` 加 `app_main/hal/`
+- STM32：本仓 `firmware/Core/Src/app_main/` 及其 `hal/` 子目录
 - ESP32 · PIO：`ESPCanvas`（esp32dev，11 对外设文件，`xxx_init()` + `xxx_update()`，`main` 只串流程）
 - ESP32 · IDF：小智 `xiaozhi-esp32`（引脚在 `main/boards/<板>/config.h`，选板走 `idf.py menuconfig` 的 `BOARD_TYPE`，没有 tasks.json）
 

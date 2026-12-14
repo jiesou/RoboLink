@@ -2,7 +2,7 @@
     "configurations": [
         {
             "name": "STM32",
-            "compileCommands": "${workspaceFolder}/build/Release/compile_commands.json",
+            "compileCommands": "${workspaceFolder}/firmware/build/Release/compile_commands.json",
             "intelliSenseMode": "linux-gcc-x64"
         }
     ],

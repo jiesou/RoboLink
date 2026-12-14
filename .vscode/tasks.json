@@ -4,7 +4,7 @@
     {
       "label": "build",
       "type": "shell",
-      "command": "cube cmake --build --preset Release",
+      "command": "cd \"${workspaceFolder}/firmware\" && cube cmake --preset Release && cube cmake --build --preset Release",
       "options": {
         "cwd": "${workspaceFolder}",
         "env": {
@@ -23,7 +23,7 @@
     {
       "label": "flash-swd",
       "type": "shell",
-      "command": "openocd -f interface/cmsis-dap.cfg -f target/stm32f1x.cfg -c \"program build/Release/RoboLink.elf verify reset exit\"",
+      "command": "openocd -f interface/cmsis-dap.cfg -f target/stm32f1x.cfg -c \"program firmware/build/Release/RoboLink.elf verify reset exit\"",
       "options": {
         "cwd": "${workspaceFolder}",
         "env": {
@@ -39,7 +39,7 @@
     {
       "label": "flash-bootloader",
       "type": "shell",
-      "command": "openocd -f interface/cmsis-dap.cfg -f target/stm32f1x.cfg -c \"program scripts/bootloader/generic_boot20_pc13_12m.bin 0x08000000 verify reset exit\"",
+      "command": "openocd -f interface/cmsis-dap.cfg -f target/stm32f1x.cfg -c \"program firmware/scripts/bootloader/generic_boot20_pc13_12m.bin 0x08000000 verify reset exit\"",
       "options": {
         "cwd": "${workspaceFolder}",
         "env": {
@@ -55,7 +55,7 @@
     {
       "label": "upload",
       "type": "shell",
-      "command": "dev=$(ls /dev/serial/by-id/usb-RoboLink_* 2>/dev/null | head -1); [ -n \"$dev\" ] || { echo 'RoboLink CDC not found, is the board connected?'; exit 1; }; arduino-cli upload -p \"$(readlink -f \"$dev\")\" -b STMicroelectronics:stm32:GenF1:upload_method=dfu2Method --input-file build/Release/RoboLink.bin",
+      "command": "dev=$(ls /dev/serial/by-id/usb-RoboLink_* 2>/dev/null | head -1); [ -n \"$dev\" ] || { echo 'RoboLink CDC not found, is the board connected?'; exit 1; }; arduino-cli upload -p \"$(readlink -f \"$dev\")\" -b STMicroelectronics:stm32:GenF1:upload_method=dfu2Method --input-file firmware/build/Release/RoboLink.bin",
       "options": {
         "cwd": "${workspaceFolder}",
         "env": {

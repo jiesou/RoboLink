@@ -1,57 +1,39 @@
 # AGENTS.md
 
-> AGENTS.md 只定义项目当下状态，即 **做什么**，不放细节实现和过程性研究
-> 细节实现和过程性研究，规划参考当前存储库的 `./.agents/notes/AGENTS.md`
-> 芯片数据手册链接见 `./.agents/notes/research/器件手册.md`
+## 仓库目录
 
-## 开发原则
+- [`skills/`](skills/) 存放 Agent Skills。
+- [`firmware/`](firmware/) 存放 STM32CubeMX 工程和烧录工具。
+- [`hardware/`](hardware/) 存放立创 EDA 原理图和 PCB。
+- [`3d/`](3d/) 存放 SolidCraft 外壳模型。
 
-- 我们要的是精简，易读可维护原型，不是工业化项目，我们要的是“它能跑起来演示”，而不是“能落地”
-  - 想象一个初级程序员， **不看注释** 能不能轻松读懂代码。将这个设为标准
-  - **高内聚** 不需要暴露的不暴露，不需要的变量不创建
-  - 不要堆砌文档和注释！让代码自己说话
-  - 不要造名词——observers、conns、live 这种稀奇古怪的名词只会让人读不懂
-- 注释用中文，只补充有助于理解的内容
-- 直接列清内容，少堆表格；对比项确实多时才用表
-
-## 项目
-
-这个项目已经参与 [嘉立创AI生态热身赛](https://oshwhub.com/activities/ai-hardware-tool-ecosystem)
-
-- [.agents/notes/decisions/参赛文案.md](.agents/notes/decisions/参赛文案.md)
-- [.agents/notes/decisions/项目定位.md](.agents/notes/decisions/项目定位.md)
-
-项目的核心是 `embedded-debug` Skill。
-
-
-## 做了的
+## 开发现状
 
 ### Skills
 
-#### embedded-debug
+`embedded-debug` 的工作流和平台样板见[设计决策](.agents/notes/decisions/embedded-debug.md)。
 
-见 [.agents/notes/decisions/embedded-debug.md](.agents/notes/decisions/embedded-debug.md)
-
-#### device-vision
-
-#### control-device
-
-负责读写开关 IO 的 skill，是唯一依赖 RoboLink 硬件的那个，对应板载 MCP；Agent 通过它可以直接开关 USB 口的输出，读 USB 口内嵌的电压、电流监测，输入输出更多开关量。
-
-见 [.agents/notes/decisions/板载MCP.md](.agents/notes/decisions/板载MCP.md)
+`device-vision` 的采集入口见 [SKILL.md](skills/device-vision/SKILL.md)。
 
 ### 硬件中间件
 
-见 [.agents/notes/decisions/硬件中间件.md](.agents/notes/decisions/硬件中间件.md)
+板卡设计和固件分层见[硬件中间件](.agents/notes/decisions/硬件中间件.md)。
 
-## 路线图
+## 待完成
 
-> 实现后挪到上方，然后从这里删除，不留
+- 按[板载 MCP 设计](.agents/notes/decisions/板载MCP.md)实现板载服务，再补齐 `control-device` 的操作入口。
+- 制作 code-video 视频。
 
-- code-video 视频
+## 仓库内工作约定
 
-## 构建与烧录
+### 代码与文档
 
-开发工具链参见 `.vscode/*` 为唯一真相
+以能演示的原型为目标。代码用惯用名称，只保留必要的接口和变量，让初级程序员能读懂。需要时用中文注释补充关键信息。文档按主题用多级标题组织。
 
-板子总是连着，善用工具链做闭环验证
+### 固件验证
+
+固件入口在 [`firmware/Core/Src/app_main/`](firmware/Core/Src/app_main/)。构建、烧录和串口以 [VS Code 任务](.vscode/tasks.json)为准，固件改动用实板反馈验证。
+
+### 设计资料
+
+设计决策与过程性研究按[笔记目录约定](.agents/notes/AGENTS.md)查阅。器件资料从[数据手册索引](.agents/notes/research/器件手册.md)进入。
