@@ -22,6 +22,13 @@ RoboLink 的核心是 `embedded-debug`，一个面向嵌入式板卡上电验证
 
 配套板是一块开源 USB 扩展板，带三路继电器输出、一路 MOSFET 低边开关、四路数字输入和一路电压采样。固件已支持 USB CDC 和 INA226 采样。见[原理图和 PCB](hardware/)及[接线说明](.agents/notes/decisions/通道与端子.md)。
 
+## Examples 例子
+
+- STM32 + CubeMX + CMake：自举硬件中间件-本仓 `firmware/Core/Src/app_main/` 及其 `hal/` 子目录
+- STM32 + CubeMX + CMake：`~/Documents/dev/Projects/PlatformIOProjects/STMatrix32`
+- ESP32 + PlatformIO：`~/Documents/dev/Projects/PlatformIOProjects/ESPCanvas`
+- ESP32 + IDF：小智 `xiaozhi-esp32`（引脚在 `main/boards/<板>/config.h`，选板走 `idf.py menuconfig` 的 `BOARD_TYPE`，没有 tasks.json）
+
 ## 许可证
 
 - 代码 [MIT](LICENSE)。

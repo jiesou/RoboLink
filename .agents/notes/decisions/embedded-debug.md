@@ -62,11 +62,12 @@
 
 CubeMX 的「生成代码」不做成任务，与 CMake 的 generate 分开。
 
-## Examples 演练场
+## Examples 演练场 待实现
 
-- STM32：本仓 `firmware/Core/Src/app_main/` 及其 `hal/` 子目录
-- ESP32 · PIO：`ESPCanvas`（esp32dev，11 对外设文件，`xxx_init()` + `xxx_update()`，`main` 只串流程）
-- ESP32 · IDF：小智 `xiaozhi-esp32`（引脚在 `main/boards/<板>/config.h`，选板走 `idf.py menuconfig` 的 `BOARD_TYPE`，没有 tasks.json）
+- STM32 + CubeMX + CMake：自举硬件中间件-本仓 `firmware/Core/Src/app_main/` 及其 `hal/` 子目录
+- STM32 + CubeMX + CMake：`~/Documents/dev/Projects/PlatformIOProjects/STMatrix32`
+- ESP32 + PlatformIO：`~/Documents/dev/Projects/PlatformIOProjects/ESPCanvas`
+- ESP32 + IDF：小智 `xiaozhi-esp32`（引脚在 `main/boards/<板>/config.h`，选板走 `idf.py menuconfig` 的 `BOARD_TYPE`，没有 tasks.json）
 
 ## 基于实战优化 Skill
 
