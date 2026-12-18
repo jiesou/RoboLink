@@ -4,7 +4,7 @@
 
 ## 一份 skill
 
-`skills/embedded-debug/SKILL.md`，正文要求很简短；按样板表三行拆三份 references，样式完全一致（样板 / 引脚 / build & upload & monitor / 崩溃四节同序）：`stm.md`、`platformio.md`、`espressif-idf.md`。
+`skills/embedded-debug/SKILL.md`，正文要求很简短；按样板表三行拆三份 references，样式完全一致（样板 / 引脚 / build & upload & monitor / 崩溃四节同序）：`stm.md`、`platformio.md`、`espressif-idf.md`。另有一份横向的 `toolchain.md`，只讲从哪几个点找工具，不按四节样板。
 
 它不排流程，是散装的事实：图纸、平台、引脚、外设层、build/upload/monitor、验、崩溃，卡在哪读哪段。
 
@@ -64,11 +64,7 @@ CubeMX 的「生成代码」不做成任务，与 CMake 的 generate 分开。
 
 ## Examples 演练场 待实现
 
-- STM32 + CubeMX + CMake：自举硬件中间件-本仓 `firmware/Core/Src/app_main/` 及其 `hal/` 子目录
-- STM32 + CubeMX + CMake：`~/Documents/dev/Projects/PlatformIOProjects/STMatrix32`
-- ESP32 + PlatformIO：`~/Documents/dev/Projects/PlatformIOProjects/ESPCanvas`
-- ESP32 + IDF：小智 `xiaozhi-esp32`（引脚在 `main/boards/<板>/config.h`，选板走 `idf.py menuconfig` 的 `BOARD_TYPE`，没有 tasks.json）
-
+当前版本参见 README
 ## 基于实战优化 Skill
 
 skill 改完用干净 session 走一遍，不是自己读一遍：

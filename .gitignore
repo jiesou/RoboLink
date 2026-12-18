@@ -4,3 +4,4 @@ build/
 *.bak
 *.sc.lock
 .~*
+video/

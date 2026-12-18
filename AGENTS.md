@@ -6,6 +6,7 @@
 - [`firmware/`](firmware/) 存放 STM32CubeMX 工程和烧录工具。
 - [`hardware/`](hardware/) 存放立创 EDA 原理图和 PCB。
 - [`3d/`](3d/) 存放 SolidCraft 外壳模型。
+- [`video/`](video/) 存放影片和可编辑工程。新片开工先读[系列视觉风格](.agents/notes/decisions/视频风格.md)，对照[矩阵屏样片与复现步骤](.agents/notes/research/矩阵屏复现.md)和[参考片](.agents/notes/research/视频参考.md)。
 
 ## 开发现状
 

@@ -10,7 +10,7 @@ RoboLink 本仓的应用位于 [`firmware/Core/Src/app_main/`](../../../firmware
 
 ## 引脚
 
-不另写 `pins.h`。CubeMX 把 `.ioc` 的 `GPIO_Label` 生成为 `Core/Inc/main.h` 里的 `XXX_Pin` / `XXX_GPIO_Port` 宏对，用宏，别写裸引脚号：
+默认不另写 `pins.h`。CubeMX 把 `.ioc` 的 `GPIO_Label` 生成为 `Core/Inc/main.h` 里的 `XXX_Pin` / `XXX_GPIO_Port` 宏对，用宏，别写裸引脚号：
 
 ```c
 HAL_GPIO_WritePin(CH0_EN_GPIO_Port, CH0_EN_Pin, GPIO_PIN_SET);

@@ -59,6 +59,7 @@ monitor 与 upload 都交工具链自己跑，不引 pyserial、不自己开串�
 
 ## 按工具链读 references
 
+- 工具在哪、怎么装（CubeMX / IDF / PIO / 构建工具）：[toolchain.md](references/toolchain.md)
 - STM32 / CubeMX / CMake：[stm.md](references/stm.md)
 - ESP32 · PlatformIO：[platformio.md](references/platformio.md)
 - ESP32 · IDF（`idf.py`、eim、扩展生成的 tasks）：[espressif-idf.md](references/espressif-idf.md)
