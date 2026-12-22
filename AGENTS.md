@@ -12,6 +12,8 @@
 
 ### Skills
 
+写或改任何 skill 前先读[Agent Skill 设计要点](.agents/notes/research/agent-skill-design.md)，按它写。
+
 `embedded-debug` 的工作流和平台样板见[设计决策](.agents/notes/decisions/embedded-debug.md)。
 
 `device-vision` 的采集入口见 [SKILL.md](skills/device-vision/SKILL.md)。

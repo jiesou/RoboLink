@@ -1,12 +1,19 @@
 # embedded-debug
 
+设计遵循[Agent Skill 设计要点](../research/agent-skill-design.md)。
+
 一份 skill、两个脚本、三个 label：从「手里有块板子」走到「第一版固件跑起来，逐外设验过」。
 
 ## 一份 skill
 
-`skills/embedded-debug/SKILL.md`，正文要求很简短；按样板表三行拆三份 references，样式完全一致（样板 / 引脚 / build & upload & monitor / 崩溃四节同序）：`stm.md`、`platformio.md`、`espressif-idf.md`。另有一份横向的 `toolchain.md`，只讲从哪几个点找工具，不按四节样板。
+`skills/embedded-debug/SKILL.md` 写工作方法和流程，不是命令清单：
 
-它不排流程，是散装的事实：图纸、平台、引脚、外设层、build/upload/monitor、验、崩溃，卡在哪读哪段。
+- 主线是一次验证一个外设：明确目标 → 核对网表和代码引脚定义 → 只改一处 → build/upload → monitor 观察 → 看到状态变化才算通过。观察不到变化时，先重新核对引脚和接线，再检查串口监听和复位时序，最后再检查代码。
+- 正文保留工程工具链的约定：三个 label、脚本只执行 tasks.json 中的命令、扩展生成的占位任务要报错退出、串口按产品信息识别、先启动监听再复位。
+- 串口识别写在正文；各平台差异放在三份 reference：`stm.md`、`platformio.md`、`espressif-idf.md`，只写平台特有内容和注意事项，不写模板代码，不再按统一四节组织。
+- `find-toolchain.md` 只在找不到工具链时使用，不属于日常步骤。
+
+核对网表不是新工程才做的步骤：新工程和已有工程走同一条流程，调试外设和排查引脚错误都先查网表。
 
 ## 平台
 
@@ -56,9 +63,11 @@
 
 ## 真相来源
 
-板子只有立创 CLI：`lceda-pro open --path`，网表即引脚事实。
+原理图引脚以立创 EDA 的网表为准，通过 `lceda-pro` 读取。
 
-引脚跟着工程已有的引脚文件走：小工程是 `include/pins.h`，IDF 工程（小智）是 `main/boards/<板>/config.h`。`.ioc` 的 `GPIO_Label` 与这些文件都是图纸的影子。STM 不另写 `pins.h`：CubeMX 把 label 变成 `XXX_Pin` / `XXX_GPIO_Port` 宏。
+网表通过 `lceda-pro invoke` 在编辑器里用 JS 直接读，不落地成中间文件：复用已有会话，或 `open --headless true` 新开工程会话；等到 `getReadyState()` 为 `ready` 且原理图页列表非空后，打开第一页并调用 `waitForDocumentReady`，再调用 `sch_ManufactureData.getNetlistFile('netlist','JLCEDA')` 取 `file.text()`。返回的 JSON 中，器件位号在 `components.<id>.props.Designator`，引脚信息在 `components.<id>.pinInfoMap.<pin>.{number,name,net}`。自己新开的 headless 会话用完 `session close` 关掉。
+
+代码中的引脚定义沿用工程已有文件：小工程是 `include/pins.h`，IDF 工程（小智）是 `main/boards/<板>/config.h`；STM32 不另写 `pins.h`，CubeMX 会把 `.ioc` 的 `GPIO_Label` 生成成 `XXX_Pin` / `XXX_GPIO_Port` 宏。这些文件都需要和网表核对。
 
 CubeMX 的「生成代码」不做成任务，与 CMake 的 generate 分开。
 
@@ -80,4 +89,6 @@ cd <工程> && HOME=/tmp/agents/skill-home dsh headless --approval-policy never 
 - 本机实测：`dsh headless --approval-policy never "…"` 一次性返回；工程内 `.agents/skills/probe-skill/SKILL.md` 会被发现；`HOME=<空目录>` 时只剩这一份
 - `lceda-pro --help` 自带提示：PowerShell 抓不到它的 stdout，要 `| Out-String` 或 `Start-Process -Wait -RedirectStandardOutput`
 - ESP-IDF 扩展生成的 `tasks.json` 桩、`eim 0.23.2`（`eim run`/`eim list`/`eim install-drivers`）、`arduino-cli 1.6.0` 的 `board list` / `monitor`、`pio device monitor`：本机实测
+- 本机实测：RoboLink 工程直接读网表得到 140 个器件；`X4_IN` 连到 U7 pin 10 = PA0，与 `.ioc` label 不一致的待办一致；原理图已打开时再次查询耗时 77 ms
+- `lceda-pro` 4.1.128 实测：`sch_Netlist.getNetlist` 已 deprecated，改用 `sch_ManufactureData.getNetlistFile`；`openDocument` 后要 `waitForDocumentReady`；`open` 返回后工程先是 `notLoaded`，轮询 `getReadyState()` 到 `ready` 后再轮询原理图页列表
 - `ESPCanvas`（1384 行、11 对外设文件）、`Playground/xiaozhi-esp32`（`main/boards/*/config.h`、`Kconfig.projbuild` 的 `BOARD_TYPE`、`.vscode` 里无 tasks.json）、`ElectricMeterDevice/.vscode/tasks.json`、`RobotCar-T1-MicroROS-IDF/.vscode/tasks.json`
