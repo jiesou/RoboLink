@@ -29,7 +29,8 @@ def run(label):
             print(f"task {label} is an extension stub; write the real command in, or run the toolchain command directly", file=sys.stderr)
             return 2
         try:
-            return subprocess.run(command.replace("${workspaceFolder}", str(ROOT)), shell=True, cwd=ROOT).returncode
+            cwd = str((task.get("options") or {}).get("cwd") or ROOT).replace("${workspaceFolder}", str(ROOT))
+            return subprocess.run(command.replace("${workspaceFolder}", str(ROOT)), shell=True, cwd=cwd).returncode
         except KeyboardInterrupt:
             return 130
     print(f"no {label} task in {path}; write the build/upload/monitor tasks first", file=sys.stderr)
@@ -37,4 +38,4 @@ def run(label):
 
 
 if __name__ == "__main__":
-    sys.exit(run("build"))
+    sys.exit(run(sys.argv[1] if len(sys.argv) > 1 else "build"))

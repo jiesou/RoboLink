@@ -1,10 +1,12 @@
 ---
 name: embedded-debug
-description: "USE when 需要对目标板 build、upload、monitor、核对引脚或逐外设验证时。"
+description: "USE when creating firmware, checking pin assignments, and performing actual debugging and verification."
 disable-model-invocation: true
 ---
 
 # embedded-debug
+
+记录嵌入式开发调试的工作流和项目偏好。
 
 ## 外设调试流程
 
@@ -19,39 +21,38 @@ disable-model-invocation: true
 
 如果观察不到变化，先回到第 2 步核对引脚和接线，再检查串口监听和复位时序，最后再怀疑代码。
 
-
 ## build & upload & monitor
 
-入口：三个 label、两个脚本
+`.vscode/tasks.json` 作为 Source of Truth，agent 按 label 执行对应命令。
 
-`.vscode/tasks.json` 定死当前工程的实际工具链：每条 `"type": "shell"`，一条 label 一条命令。
+1. 如果已有 `.code-workspace` monorepo 体系，则各子目录就是根，任务放子目录自己的 `firmware/.vscode/tasks.json`，label 不用加前缀，VS Code 会显示成形如 `build (firmware)`。
 
-- `build`：工程根的 `scripts/build.py`
-- `upload`：工程根的 `scripts/upload.py`
-- `monitor`：人在 VS Code 里跑，或把该条命令拿出来在终端跑
+2. 否则，默认只在仓库根写一份 `.vscode/tasks.json`，即使仓库下有多个子目录也不拆：
 
-两个脚本的源头在本 skill 的 `scripts/` 下。新工程定死三个 label 时，把 `build.py`、`upload.py` 一起 `cp` 到工程根的 `scripts/`，不要直接跑 skill 里的那份
+3. 配好任务
+
+- 默认配好三个任务：`build`、`upload`、`monitor`，或者带目录前缀：`firmware: build`、`firmware: upload`、`firmware: monitor`。
+- 每条任务用 `options.cwd` 指到子目录。
+- 额外配一个 `isDefault` 的任务，来实现 build + upload + monitor 一键跑。
+
+完成后，帮助其他 Agent 一眼清晰理解流程：把本 skill 的 `scripts/` 下的 `build.py`、`upload.py`，一起 `cp` 到 **工程根的 `scripts/`** ，调好再跑，不要直接跑 skill 里的那份。
+
+### Notes
+
+- 如果现在，电脑上还找不到嵌入式工具链配置，那么需要自行寻找并配置，参见[find-toolchain.md](references/find-toolchain.md)，把候选位置和安装入口告诉用户。
+- CubeMX 的「生成代码」不放进任务，和 CMake 配置分开执行。
+- upload 和 monitor 尽量交给工具链自己执行。
+- 串口按产品字符串或 VID/PID 识别，默认不用 `COM3`、`ttyACM0` 这类会变化的端口号。端口被其他程序占用时，报错是「打不开」，不是「找不到」。
+- **复位前串口通常没有输出**：先启动 monitor，再复位开发板，才能看到启动日志。
 
 ## 读网表
 
-用 easyeda-cli skill 的 `lceda-pro`，在编辑器里用 JS 直接取，不落地成中间文件。刚打开工程时取不到，按这个顺序：
+直接用 `easyeda-cli` skill 的 `lceda-pro`，在编辑器里取。刚打开工程时取不到，按这个顺序快抓：
 
 1. `getReadyState()` 轮询到 `ready`（刚打开是 `notLoaded`）。
 2. `getAllSchematicPagesInfo()` 取第一页，可能要轮询等它非空。
 3. `openDocument(page.uuid)` 后跟 `waitForDocumentReady(page.uuid, 15000)`。
-4. `getNetlistFile('netlist', 'JLCEDA')` 返回 file，`await file.text()` 得到 JSON：`components.<id>.props.Designator` 是位号，`pinInfoMap.<pin>.{number,name,net}` 是引脚。不要用已弃用的 `getNetlist`。
-
-工程和原理图已就绪时直接做第 4 步（实测 77 ms）。PowerShell 抓不到 `lceda-pro` 的 stdout，用 `| Out-String` 或重定向到文件。
-
-## 构建、烧录与串口
-
-- 如果现在还没有这套工具链配置，那么需要自行寻找并配置，参见[find-toolchain.md](references/find-toolchain.md)，把候选位置和安装入口告诉用户。。
-- 工程工具链统一写在 `.vscode/tasks.json`：固定三个 label `build`、`upload`、`monitor`，每个任务一条 `"type": "shell"` 命令。新工程按平台写清楚，不要每次重新查找工具链。
-- `scripts/build.py`、`scripts/upload.py` 的源文件在本 skill 的 `scripts/` 下。新工程要把它们复制到 **工程根目录的 `scripts/`** 。这样便方便直接调用 VSCode Tasks
-- CubeMX 的「生成代码」不放进任务，和 CMake 配置分开执行。
-- upload 和 monitor 尽量交给工具链自己执行。
-- 串口按产品字符串或 VID/PID 识别，不要用 `COM3`、`ttyACM0` 这类会变化的端口号。端口被其他程序占用时，报错是「打不开」，不是「找不到」。
-- **复位前串口通常没有输出**：先启动 monitor，再复位开发板，才能看到启动日志。
+4. 工程和原理图已就绪时，直接：`getNetlistFile('netlist', 'JLCEDA')` 返回 file，`await file.text()` 得到 JSON：`components.<id>.props.Designator` 是位号，`pinInfoMap.<pin>.{number,name,net}` 是引脚。
 
 ### 串口识别
 
@@ -60,8 +61,10 @@ disable-model-invocation: true
 - macOS：`/dev/cu.*`（不是 `tty.*`）
 - Linux：`/dev/serial/by-id/`
 
-## 平台资料
+## 项目结构偏好
 
-- STM32 / CubeMX：[stm.md](references/stm.md)
-- ESP32 / PlatformIO：[platformio.md](references/platformio.md)
-- ESP32 / ESP-IDF：[espressif-idf.md](references/espressif-idf.md)
+参见：
+
+- STM32 CubeMX：[stm.md](references/stm.md)
+- PlatformIO：[platformio.md](references/platformio.md)
+- ESP-IDF：[espressif-idf.md](references/espressif-idf.md)

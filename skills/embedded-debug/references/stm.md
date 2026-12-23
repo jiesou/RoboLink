@@ -2,27 +2,28 @@
 
 ## 代码结构
 
-RoboLink 的应用代码在 `firmware/Core/Src/app_main/`，外设驱动在 `hal/`：一个外设一个 `.c/.h` 文件，只提供 `<外设>_init()`、`xxx_read/set(...)` 这类小接口（现有 `ws2812_init/set`、`ina226_init/read`）。`app_main.c` 只负责按顺序调用。`firmware/CMakeLists.txt` 通过 `APP_MAIN_Src` 递归收集应用源码，新文件放进 `hal/` 就会自动参与构建。
+应用业务代码： `firmware/Core/Src/app_main/`
+    - `app_main.c` 只负责按顺序调用。保持单薄。
+    - 一个应用业务逻辑一个 `.c/.h`  文件，最多提供 `<应用业务>_init()`、`xxx_update()` 两个接口。根据合理需求，可以暴露字段。
+
+外设驱动： `firmware/Core/Src/app_main/hal/`：
+    - 一个外设一个 `.c/.h` 文件，只提供 `<外设>_init()`、`xxx_update/read/set(...)` 这类小接口。根据合理需求，可以暴露字段。
+    - 接口内判断 Tick 到时机则动作，别阻塞。
+
+`firmware/CMakeLists.txt` 通过 `APP_MAIN_Src` 递归收集应用源码，新文件放进 `app_main/**/*` 就会自动参与构建。
+
+## 工程 CubeMX 配置模板检查单
+
+0. 始终用 `cube` CLI 来配整个 CMake 工程，不要自己从头写。
+1. 在 `System Core → SYS → Debug` 显式选 `Serial Wire`。核对网表和 `.ioc`，SWD 几乎总是要选好的。
+2. 查 MCU 的高速时钟引脚和实板装配来配置好晶振管脚：原理图标 8 MHz，板上可能焊了 12 MHz。想办法确认，有疑问时可用 MCO 引出 HSE 实测。频率未确认允许用 HSI 验证启动，但不把 HSI 当作可交付方案：始终警告用户，接了外部晶振，但实际没用上。
+3. 在 `Clock Configuration` 填入实际输入频率，按芯片限制配置时钟源、PLL 和分频，核对 SYSCLK、总线及所用外设时钟（如 USB 48 MHz）。生成后对照 `.ioc` 检查 `SystemClock_Config()` 和使用 HSE 时生效的 `HSE_VALUE`。
+4. 首烧，需确认 SWD 能重新连接、程序一切正常。
 
 ## 引脚
 
-默认不另写 `pins.h`。CubeMX 会把 `.ioc` 里的 `GPIO_Label` 生成到 `Core/Inc/main.h` 的 `XXX_Pin` / `XXX_GPIO_Port` 宏，代码里用宏，不写裸引脚号。
+STM32 环境下，默认不另写 `pins.h`。CubeMX 会把 `.ioc` 里的 `GPIO_Label` 生成到 `Core/Inc/main.h` 的 `XXX_Pin` / `XXX_GPIO_Port` 宏，代码里用宏，不写裸引脚号。
 
-[TODO] `firmware/RoboLink.ioc` 里 PA0 的 label 是 `X4_IN`，但生成的 `main.h` 里目前只有 `X0_IN` 到 `X3_IN` 的宏。使用 PA0 前先重新运行 CubeMX 生成并核对（网表显示 `X4_IN` 实际连接 U7 pin 10 = PA0）。CubeMX 生成代码与 CMake 配置需要分别执行。
-
-## build、upload、monitor
-
-命令见仓库根目录的 [VS Code 任务](../../../.vscode/tasks.json)。`build` 产物在 `firmware/build/Release/`；`upload` 通过 USB CDC 触发 DFU；烧录失败或设备反复重启时用 `flash-swd` 恢复。`upload` 和 `monitor` 都按 `usb-RoboLink_*` 识别串口。
-
-没有 Arduino CLI 时，可以用 Linux 脚本 [`firmware/scripts/flash_usb.py`](../../../firmware/scripts/flash_usb.py) 触发 DFU 烧录。
-
-agent 需要把日志写入文件再读取时：先在后台运行 `stty -F "$dev" 115200 raw -echo` 和 `cat "$dev" >> /tmp/ser.log`，再复位开发板；读完后清空文件，下次读到的就是新日志。SWD 复位命令：
-
-```bash
-openocd -f interface/cmsis-dap.cfg -f target/stm32f1x.cfg -c "init" -c "reset run" -c "exit"
-```
-
-`target/stm32f1x.cfg` 换成对应 MCU 的配置。使用板载 USB 口跑 CDC 时，SWD 复位和 CDC 枚举都需要等待，日志会在复位后出现。
 
 ## 崩溃
 

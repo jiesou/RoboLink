@@ -25,9 +25,9 @@
 
 `.vscode/tasks.json` 不追求跨平台。agent 照当前工程的实际工具链把它定死，一条 label 一条命令，`"type": "shell"`。
 
-三个固定 label：`build`、`upload`、`monitor`。
+单工程三个固定 label：`build`、`upload`、`monitor`。已有 `.code-workspace` 时任务放子目录自己的 `.vscode/tasks.json`，label 不加前缀；否则只在仓库根写一份 `.vscode/tasks.json`，多个子目录的 label 加目录前缀（`firmware: build`），每条任务用 `options.cwd` 指到子目录。VS Code 只读打开文件夹根下的 `.vscode/tasks.json`，不向上、向下找。
 
-`scripts/build.py` 跑 `build`，`scripts/upload.py` 跑 `upload`：按 label 取命令、展开 `${workspaceFolder}`、在工程根执行、原样转发退出码。找不到 label 退 2 并提示先写 tasks.json，不猜工具链。
+`scripts/build.py` 默认跑 `build`，`scripts/upload.py` 默认跑 `upload`，也可把 label 作为参数传入：按 label 取命令、展开 `${workspaceFolder}`、按 `options.cwd` 在工程根执行、原样转发退出码。找不到 label 退 2 并提示先写 tasks.json，不猜工具链。
 
 扩展生成的 label 不能盲跑：ESP-IDF 扩展给的是 `"command": "echo ${input:IDF_Build_Flash_Monitor}"`，真动作在 `inputs` 里由扩展执行。
 

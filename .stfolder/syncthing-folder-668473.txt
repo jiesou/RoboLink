@@ -1,0 +1,5 @@
+# This directory is a Syncthing folder marker.
+# Do not delete.
+
+folderID: robolink
+created: 2026-12-22T15:19:40+08:00
