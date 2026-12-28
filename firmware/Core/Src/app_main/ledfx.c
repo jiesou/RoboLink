@@ -1,40 +1,38 @@
 #include "ledfx.h"
+#include "channels.h"
 #include "hal/ws2812.h"
 #include "main.h"
 
-extern ADC_HandleTypeDef hadc1;
-
 static uint8_t pixels[WS2812_COUNT][3];
-// Channel order follows the board from left to right. Values are PB8 chain indices.
-enum { X0, X1, X2, X3, X4, Y0, Y1, Y2, Y3 };
-static const uint8_t pixel_for[] = {4, 3, 2, 1, 0, 5, 6, 7, 8};
-static uint32_t test_started;
-static led_mode_t test;
-static uint8_t starting;
+// 灯带从板左到右是 X0~X4 再到 Y0~Y3，这里是每个通道对应的 PB8 链下标
+static const uint8_t pixel_for[REF_COUNT] = {5, 6, 7, 8, 4, 3, 2, 1, 0};
+static uint32_t indicate_until[REF_COUNT];
 static uint32_t startup_started;
+static uint8_t starting;
 
-static void set_pixel(uint8_t channel, uint8_t red, uint8_t green, uint8_t blue)
+static void set_pixel(uint8_t ref, uint8_t red, uint8_t green, uint8_t blue)
 {
-    uint8_t pixel = pixel_for[channel];
+    uint8_t pixel = pixel_for[ref];
     pixels[pixel][0] = red;
     pixels[pixel][1] = green;
     pixels[pixel][2] = blue;
 }
 
 // Material Blue 500 scaled to the blue channel brightness.
-static void set_blue(uint8_t channel, uint8_t brightness)
+static void set_blue(uint8_t ref, uint8_t brightness)
 {
-    set_pixel(channel, (brightness * 33 + 121) / 243,
+    set_pixel(ref, (brightness * 33 + 121) / 243,
               (brightness * 150 + 121) / 243, brightness);
 }
 
 enum { BLUE_DIM = 3, BLUE_MAX = 18 };
 enum { RAINBOW_MS = 4320, SPACING_MS = RAINBOW_MS / 8, FADE_STEPS = 16 };
 
-static void output(uint8_t channel, uint8_t level, uint32_t now)
+// 输出通道通电时的暗色流光彩虹，断开时只剩暗蓝
+static void output(uint8_t ref, uint8_t level, uint32_t now)
 {
     // Each LED repeats the previous LED's color after one spacing interval.
-    uint32_t delay = (channel - Y0) * SPACING_MS;
+    uint32_t delay = ref * SPACING_MS;
     uint32_t phase = (now % RAINBOW_MS + RAINBOW_MS - delay) % RAINBOW_MS;
     uint32_t span = RAINBOW_MS / 3;
     uint8_t from = phase / span;
@@ -44,7 +42,7 @@ static void output(uint8_t channel, uint8_t level, uint32_t now)
     rgb[to] = ((phase % span) * total + span / 2) / span;
     rgb[from] = total - rgb[to];
     uint8_t blue = BLUE_DIM * (FADE_STEPS - level) / FADE_STEPS;
-    set_pixel(channel, rgb[0] + (blue * 33 + 121) / 243,
+    set_pixel(ref, rgb[0] + (blue * 33 + 121) / 243,
               rgb[1] + (blue * 150 + 121) / 243, rgb[2] + blue);
 }
 
@@ -56,80 +54,40 @@ void ledfx_init(void)
     startup_started = HAL_GetTick();
 }
 
-void ledfx_test_start(led_mode_t mode)
+void ledfx_indicate(const uint8_t *refs, uint8_t count, uint32_t duration_ms)
 {
-    starting = 0;
-    test = mode;
-    test_started = HAL_GetTick();
-}
-
-static void render_test(uint32_t ms)
-{
-    for (uint8_t ch = X0; ch <= Y3; ++ch)
-        set_pixel(ch, 0, 0, 0);
-
-    switch (test) {
-    case LED_LIVE: return;
-    case LED_ORDER:
-        if (ms >= 1000 && ms < 10000 && ms % 1000 < 800)
-            set_blue(ms / 1000 - 1, BLUE_MAX);
-        break;
-    case LED_BLUE: set_blue(X2, ms % 500 < 250 ? BLUE_MAX : 0); break;
-    case LED_RED: set_pixel(Y1, ms % 360 < 180 ? 48 : 0, 0, 0); break;
-    case LED_ADC:
-        set_blue(X4, BLUE_DIM + (ms < 2000 ? ms : 4000 - ms) * (BLUE_MAX - BLUE_DIM) / 2000);
-        break;
-    case LED_RAINBOW:
-        for (uint8_t ch = Y0; ch <= Y3; ++ch)
-            output(ch, FADE_STEPS, ms);
-        break;
-    case LED_TRANSITION: {
-        uint32_t age = ms % 2000;
-        uint32_t ramp = age < 1000 ? age : 2000 - age;
-        set_blue(X3, ramp < 240 ? BLUE_DIM + ramp * (BLUE_MAX - BLUE_DIM) / 240 : BLUE_MAX);
-        break;
-    }
-    case LED_LEVELS:
-        for (uint8_t ch = X0; ch <= Y3; ++ch)
-            set_blue(ch, ms < 1000 ? 0 : ms < 2500 ? BLUE_DIM : BLUE_MAX);
-        break;
+    uint32_t until = HAL_GetTick() + duration_ms;
+    for (uint8_t index = 0; index < count; ++index) {
+        if (refs[index] < REF_COUNT) indicate_until[refs[index]] = until;
     }
 }
 
 static void render_live(uint32_t now)
 {
     static uint8_t initialized;
-    static uint8_t levels[WS2812_COUNT];
-    const uint8_t active[] = {
-        // Optocoupler output is pulled high when no input is present.
-        HAL_GPIO_ReadPin(X0_IN_GPIO_Port, X0_IN_Pin) == GPIO_PIN_RESET,
-        HAL_GPIO_ReadPin(X1_IN_GPIO_Port, X1_IN_Pin) == GPIO_PIN_RESET,
-        HAL_GPIO_ReadPin(X2_IN_GPIO_Port, X2_IN_Pin) == GPIO_PIN_RESET,
-        HAL_GPIO_ReadPin(X3_IN_GPIO_Port, X3_IN_Pin) == GPIO_PIN_RESET,
-        0,
-        HAL_GPIO_ReadPin(CH0_EN_GPIO_Port, CH0_EN_Pin),
-        HAL_GPIO_ReadPin(CH1_EN_GPIO_Port, CH1_EN_Pin),
-        HAL_GPIO_ReadPin(CH2_EN_GPIO_Port, CH2_EN_Pin),
-        HAL_GPIO_ReadPin(CH3_EN_GPIO_Port, CH3_EN_Pin) == GPIO_PIN_RESET,
-    };
-    for (uint8_t ch = X0; ch <= Y3; ++ch) {
-        if (ch == X4) continue;
-        uint8_t target = active[ch] ? FADE_STEPS : 0;
-        if (!initialized) levels[ch] = target;
-        if (levels[ch] < target) levels[ch]++;
-        if (levels[ch] > target) levels[ch]--;
-        if (ch < X4) set_blue(ch, BLUE_DIM + levels[ch] * (BLUE_MAX - BLUE_DIM) / FADE_STEPS);
-        else output(ch, levels[ch], now);
-    }
-    static uint32_t filtered;
-    if (HAL_ADC_Start(&hadc1) == HAL_OK) {
-        if (HAL_ADC_PollForConversion(&hadc1, 1) == HAL_OK) {
-            uint32_t sample = HAL_ADC_GetValue(&hadc1);
-            filtered = initialized ? (filtered * 15 + sample + 8) / 16 : sample;
+    static uint8_t levels[REF_COUNT];
+
+    for (uint8_t ref = 0; ref < REF_COUNT; ++ref) {
+        uint8_t active = ref <= REF_Y3 ? channels_on(ref)
+                       : ref < REF_X4 ? channels_input_high(ref) : 0;
+        uint8_t target = active ? FADE_STEPS : 0;
+        if (!initialized) levels[ref] = target;
+        if (levels[ref] < target) levels[ref]++;
+        if (levels[ref] > target) levels[ref]--;
+
+        if (channels_overcurrent(ref)) {
+            set_pixel(ref, now % 200 < 100 ? 48 : 0, 0, 0);
+        } else if (now < indicate_until[ref]) {
+            set_blue(ref, now % 500 < 250 ? BLUE_MAX : 0);
+        } else if (ref == REF_X4) {
+            uint16_t adc = channels_adc_value();
+            set_blue(ref, BLUE_DIM + (adc * (BLUE_MAX - BLUE_DIM) + 2047) / 4095);
+        } else if (ref <= REF_Y3) {
+            output(ref, levels[ref], now);
+        } else {
+            set_blue(ref, BLUE_DIM + levels[ref] * (BLUE_MAX - BLUE_DIM) / FADE_STEPS);
         }
-        HAL_ADC_Stop(&hadc1);
     }
-    set_blue(X4, BLUE_DIM + (filtered * (BLUE_MAX - BLUE_DIM) + 2047) / 4095);
     initialized = 1;
 }
 
@@ -151,7 +109,7 @@ static void render_startup(uint32_t now)
     enum { STEP_MS = 180, COLOR_MS = 225, BLUE_FADE_MS = 900, BLEND_MS = 600,
            COLOR_END = (sizeof(colors) / sizeof(colors[0]) - 1) * COLOR_MS,
            SWEEP_MS = COLOR_END + BLUE_FADE_MS,
-           HOLD_END = Y3 * STEP_MS + SWEEP_MS + 300 };
+           HOLD_END = REF_Y3 * STEP_MS + SWEEP_MS + 300 };
     uint32_t elapsed = now - startup_started;
     if (elapsed >= HOLD_END + BLEND_MS) {
         starting = 0;
@@ -159,10 +117,10 @@ static void render_startup(uint32_t now)
     }
 
     // The live frame is already in pixels. Reveal it gradually after the blue hold.
-    for (uint8_t ch = X0; ch <= Y3; ++ch) {
-        uint32_t delay = ch * STEP_MS;
+    for (uint8_t ref = 0; ref < REF_COUNT; ++ref) {
+        uint32_t delay = ref * STEP_MS;
         uint32_t age = elapsed > delay ? elapsed - delay : 0;
-        uint8_t *rgb = pixels[pixel_for[ch]];
+        uint8_t *rgb = pixels[pixel_for[ref]];
         if (elapsed >= HOLD_END) {
             blend(rgb, blue, rgb, elapsed - HOLD_END, BLEND_MS);
         } else if (age < COLOR_END) {
@@ -171,7 +129,7 @@ static void render_startup(uint32_t now)
         } else if (age < SWEEP_MS) {
             blend(rgb, colors[COLOR_END / COLOR_MS], blue, age - COLOR_END, BLUE_FADE_MS);
         } else {
-            set_pixel(ch, blue[0], blue[1], blue[2]);
+            set_pixel(ref, blue[0], blue[1], blue[2]);
         }
     }
 }
@@ -182,11 +140,7 @@ void ledfx_tick(void)
     uint32_t now = HAL_GetTick();
     if (now - last_update < 15) return;
     last_update = now;
-    uint32_t elapsed = now - test_started;
-    uint32_t duration = test == LED_ORDER ? 10500 : test == LED_RAINBOW ? 3 * RAINBOW_MS : 4000;
-    if (elapsed >= duration) test = LED_LIVE;
-    if (test) render_test(elapsed);
-    else render_live(now);
+    render_live(now);
     if (starting) render_startup(now);
     ws2812_write(pixels);
 }

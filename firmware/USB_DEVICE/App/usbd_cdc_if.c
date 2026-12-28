@@ -96,7 +96,6 @@ uint8_t UserTxBufferFS[APP_TX_DATA_SIZE];
 /* USER CODE BEGIN PRIVATE_VARIABLES */
 static uint8_t dtr_state;
 static uint8_t dtr_toggles;
-static uint32_t dtr_tick;
 
 #define USB_RX_SIZE 512
 static volatile uint8_t usb_rx[USB_RX_SIZE];
@@ -233,15 +232,12 @@ static int8_t CDC_Control_FS(uint8_t cmd, uint8_t* pbuf, uint16_t length)
     break;
 
     case CDC_SET_CONTROL_LINE_STATE:
-      /* 1 秒内 DTR 翻满 4 次直接复位进 DFU */
+      /* DTR 翻满 4 次后，等主机写入 1EAF 才复位进 DFU */
       {
         uint8_t dtr = pbuf[2] & 1;
         if (dtr != dtr_state) {
-          uint32_t now = HAL_GetTick();
-          if (now - dtr_tick > 1000) dtr_toggles = 0;
-          dtr_tick = now;
           dtr_state = dtr;
-          if (++dtr_toggles >= 4) NVIC_SystemReset();
+          ++dtr_toggles;
         }
       }
     break;
@@ -276,7 +272,12 @@ static int8_t CDC_Control_FS(uint8_t cmd, uint8_t* pbuf, uint16_t length)
 static int8_t CDC_Receive_FS(uint8_t* Buf, uint32_t *Len)
 {
   /* USER CODE BEGIN 6 */
-  dtr_toggles = 0; /* 收到正常数据即取消 DFU 误触发（脚本反复开关串口不算烧录意图） */
+  if (dtr_toggles >= 4) {
+    dtr_toggles = 0;
+    if (*Len >= 4 && Buf[0] == '1' && Buf[1] == 'E' && Buf[2] == 'A' && Buf[3] == 'F') {
+      NVIC_SystemReset();
+    }
+  }
   for (uint32_t i = 0; i < *Len; ++i) {
     uint8_t next = (uint8_t)((usb_rx_head + 1) % USB_RX_SIZE);
     if (next != usb_rx_tail) {

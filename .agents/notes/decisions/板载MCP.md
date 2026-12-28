@@ -21,7 +21,7 @@ socat STDIO OPEN:/dev/serial/by-id/usb-RoboLink_*,raw,echo=0,b115200
 
 ## 默认状态
 
-固件初始化时把三路 USB 输出（Y0~Y2，CH0~CH2）全部使能；继电器硬件默认断开，初始化时主动吸合。
+固件初始化时所有输出（Y0~Y3）保持断开，由主机通过工具显式打开。
 
 ## 通道数据
 

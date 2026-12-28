@@ -1,7 +1,9 @@
 #pragma once
 
-typedef enum { LED_LIVE, LED_ORDER, LED_BLUE, LED_RED, LED_ADC, LED_RAINBOW, LED_TRANSITION, LED_LEVELS } led_mode_t;
+#include <stdint.h>
 
 void ledfx_init(void);
 void ledfx_tick(void);
-void ledfx_test_start(led_mode_t mode);
+
+// 让指定通道的指示灯亮蓝光闪烁，到期自动回到默认显示
+void ledfx_indicate(const uint8_t *refs, uint8_t count, uint32_t duration_ms);
