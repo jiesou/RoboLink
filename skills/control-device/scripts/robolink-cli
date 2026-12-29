@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+STATE="${ROBOLINK_STATE_DIR:-$HOME/.local/state/robolink-cli}"
+CONFIG="${ROBOLINK_CONFIG:-$STATE/mcporter.json}"
+export MCPORTER_CONFIG="$CONFIG"
+export MCPORTER_DAEMON_DIR="${ROBOLINK_DAEMON_DIR:-$STATE/daemon}"
+
+mkdir -p "$STATE"
+cat > "$CONFIG" <<'JSON'
+{
+  "imports": [],
+  "mcpServers": {
+    "robolink": {
+      "command": "bash",
+      "args": ["-c", "socat STDIO OPEN:\"$(ls /dev/serial/by-id/usb-RoboLink_* | head -1)\",raw,echo=0,b115200"]
+    }
+  }
+}
+JSON
+
+exec bunx "mcporter@${ROBOLINK_MCPORTER_VERSION:-0.18.0}" "$@"

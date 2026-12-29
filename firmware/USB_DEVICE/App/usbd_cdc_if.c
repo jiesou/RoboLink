@@ -97,10 +97,10 @@ uint8_t UserTxBufferFS[APP_TX_DATA_SIZE];
 static uint8_t dtr_state;
 static uint8_t dtr_toggles;
 
-#define USB_RX_SIZE 512
+#define USB_RX_SIZE 1024
 static volatile uint8_t usb_rx[USB_RX_SIZE];
-static volatile uint8_t usb_rx_head;
-static volatile uint8_t usb_rx_tail;
+static volatile uint16_t usb_rx_head;
+static volatile uint16_t usb_rx_tail;
 /* USER CODE END PRIVATE_VARIABLES */
 
 /**
@@ -279,7 +279,7 @@ static int8_t CDC_Receive_FS(uint8_t* Buf, uint32_t *Len)
     }
   }
   for (uint32_t i = 0; i < *Len; ++i) {
-    uint8_t next = (uint8_t)((usb_rx_head + 1) % USB_RX_SIZE);
+    uint16_t next = (uint16_t)((usb_rx_head + 1) % USB_RX_SIZE);
     if (next != usb_rx_tail) {
       usb_rx[usb_rx_head] = Buf[i];
       usb_rx_head = next;
@@ -323,7 +323,7 @@ int usb_getc(void)
     return -1;
   }
   int c = usb_rx[usb_rx_tail];
-  usb_rx_tail = (uint8_t)((usb_rx_tail + 1) % USB_RX_SIZE);
+  usb_rx_tail = (uint16_t)((usb_rx_tail + 1) % USB_RX_SIZE);
   return c;
 }
 /* USER CODE END PRIVATE_FUNCTIONS_IMPLEMENTATION */

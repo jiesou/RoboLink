@@ -34,27 +34,30 @@ static const char server_meta[] =
 
 /* ---- 串口收发 ---- */
 
+static uint8_t tx_busy(void)
+{
+    USBD_CDC_HandleTypeDef *cdc = (USBD_CDC_HandleTypeDef *)hUsbDeviceFS.pClassData;
+    return cdc != 0 && cdc->TxState != 0;
+}
+
+// CDC 类自己按 64 字节分包并补 ZLP，这里整行一次交给它
 static void write_line(const char *text, uint16_t length)
 {
     if (hUsbDeviceFS.dev_state != USBD_STATE_CONFIGURED) return;
 
-    uint16_t offset = 0;
-    while (offset < length) {
-        uint16_t chunk = length - offset;
-        // 长度恰好是 64 的倍数时拆成 63+1，让主机收到短包
-        if (chunk >= 64) chunk = chunk == 64 ? 63 : 64;
+    for (uint16_t retry = 0; retry < 500; ++retry) {
+        if (CDC_Transmit_FS((uint8_t *)text, length) == USBD_OK) return;
+        ledfx_tick();
+        HAL_Delay(1);
+    }
+}
 
-        uint8_t sent = 0;
-        for (uint8_t retry = 0; retry < 50 && !sent; ++retry) {
-            if (CDC_Transmit_FS((uint8_t *)text + offset, chunk) == USBD_OK) {
-                sent = 1;
-            } else {
-                ledfx_tick();
-                HAL_Delay(1);
-            }
-        }
-        if (!sent) return;
-        offset += chunk;
+// 上一次响应还占着 tx 缓冲时，先等它发完
+static void wait_tx_idle(void)
+{
+    for (uint16_t retry = 0; retry < 500 && tx_busy(); ++retry) {
+        ledfx_tick();
+        HAL_Delay(1);
     }
 }
 
@@ -565,6 +568,7 @@ static void handle_tools_call(span_t id, span_t params)
 
 static void handle_line(void)
 {
+    wait_tx_idle();
     span_t request = {rx, rx + rx_length};
     span_t id, method;
 

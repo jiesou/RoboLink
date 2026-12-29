@@ -19,7 +19,7 @@ def in_dfu():
 
 
 def trigger():
-    # 只翻 4 次 DTR，不写任何特殊字节；每次之后 TIOCCLRITTY 清掉串口驱动缓存的错误，
+    # 翻 4 次 DTR 后写 1EAF（和官方 upload_reset 一致）；每次之后 TIOCCLRITTY 清掉串口驱动缓存的错误，
     # 否则设备复位后剩下的调用会一直返回 EBADFD，第 4 次落空
     ports = glob.glob("/dev/serial/by-id/usb-RoboLink_*")
     if not ports:
@@ -30,13 +30,12 @@ def trigger():
         arg = ctypes.c_int(termios.TIOCM_DTR)
         return libc.ioctl(ctypes.c_int(fd), ctypes.c_ulong(request), ctypes.byref(arg))
 
-    for _ in range(8):
+    for _ in range(4):
         ioctl(termios.TIOCMBIC)
         ioctl(termios.TIOCMBIS)
         ioctl(TIOCCLRITTY)
-        if in_dfu():
-            break
         time.sleep(0.05)
+    os.write(fd, b"1EAF")
     os.close(fd)
 
     start = time.time()

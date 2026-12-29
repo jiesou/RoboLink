@@ -6,6 +6,7 @@
 static uint8_t pixels[WS2812_COUNT][3];
 // 灯带从板左到右是 X0~X4 再到 Y0~Y3，这里是每个通道对应的 PB8 链下标
 static const uint8_t pixel_for[REF_COUNT] = {5, 6, 7, 8, 4, 3, 2, 1, 0};
+static uint32_t indicate_start[REF_COUNT];
 static uint32_t indicate_until[REF_COUNT];
 static uint32_t startup_started;
 static uint8_t starting;
@@ -56,9 +57,11 @@ void ledfx_init(void)
 
 void ledfx_indicate(const uint8_t *refs, uint8_t count, uint32_t duration_ms)
 {
-    uint32_t until = HAL_GetTick() + duration_ms;
+    uint32_t now = HAL_GetTick();
     for (uint8_t index = 0; index < count; ++index) {
-        if (refs[index] < REF_COUNT) indicate_until[refs[index]] = until;
+        if (refs[index] >= REF_COUNT) continue;
+        indicate_start[refs[index]] = now;
+        indicate_until[refs[index]] = now + duration_ms;
     }
 }
 
@@ -78,7 +81,7 @@ static void render_live(uint32_t now)
         if (channels_overcurrent(ref)) {
             set_pixel(ref, now % 200 < 100 ? 48 : 0, 0, 0);
         } else if (now < indicate_until[ref]) {
-            set_blue(ref, now % 500 < 250 ? BLUE_MAX : 0);
+            set_blue(ref, (now - indicate_start[ref]) % 500 < 250 ? BLUE_MAX : 0);
         } else if (ref == REF_X4) {
             uint16_t adc = channels_adc_value();
             set_blue(ref, BLUE_DIM + (adc * (BLUE_MAX - BLUE_DIM) + 2047) / 4095);
