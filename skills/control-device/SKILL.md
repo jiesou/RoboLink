@@ -6,7 +6,7 @@ disable-model-invocation: true
 
 # control-device
 
-开关 IO 走板载 MCP，主机侧只有这一个 CLI（`mcporter` + `socat`），工具表见 [板载 MCP](https://github.com/jiesou/RoboLink/blob/main/.agents/notes/decisions/板载MCP.md)。
+开关 IO 走板载 MCP，主机侧只有这一个 CLI（`mcporter` + `socat`），工具表见 [板载 MCP](references/mcp.md)。
 
 ```sh
 C=skills/control-device/scripts/robolink-cli
