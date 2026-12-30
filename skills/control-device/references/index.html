@@ -1,0 +1,276 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RoboLink</title>
+<style>
+  :root { color-scheme: light dark }
+  body { max-width: 880px; margin: 24px auto; padding: 0 16px; font: 14px system-ui; font-variant-numeric: tabular-nums }
+  header { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin: 18px 0 28px }
+  .connection { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px }
+  .brand { text-align: right }
+  h1 { margin: 0 0 3px; font-size: 20px }
+  .tagline { margin: 0; color: light-dark(#60646b, #aaa); font-size: 13px }
+  #status { color: light-dark(#60646b, #aaa) }
+  #connect { padding: 5px 12px; border: 1px solid light-dark(#a4aab2, #767d87); border-radius: 6px; background: none; color: inherit; white-space: nowrap }
+  #connect:enabled { border-color: light-dark(#3888e8, #71adf6); color: light-dark(#2169a5, #a8d0ff); background: light-dark(#eef6ff, #1f3340) }
+  .online #connect:enabled { border-color: light-dark(#c64b45, #d87570); color: light-dark(#b02520, #ff9189); background: light-dark(#fff4f2, #3b2424) }
+  footer { display: flex; justify-content: flex-end; margin-top: 28px }
+  .github { display: inline-flex; align-items: center; gap: 6px; color: inherit; font-size: 13px }
+  .github svg { width: 16px; height: 16px; fill: currentColor }
+  button, summary { cursor: pointer; font: inherit }
+  button:disabled { cursor: default }
+  main { display: grid; gap: 20px }
+  section { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px }
+  h2 { grid-column: 1 / -1; margin: 0; font-size: 14px; font-weight: 600 }
+  article { position: relative; background: light-dark(#f1f2f4, #1c1c1c); border-radius: 7px }
+  .channel { display: grid; grid-template-rows: 20px 26px; grid-auto-rows: 18px; gap: 6px; box-sizing: border-box; width: 100%; height: 124px; background: none; border: 0; padding: 12px; text-align: left; color: inherit; border-radius: inherit }
+  .card-head, .reading { display: flex; align-items: center; justify-content: space-between; gap: 4px }
+  .state { font-size: 20px; font-weight: 600 }
+  .meter { display: grid; grid-template-columns: minmax(0, 1fr) clamp(24px, 30%, 44px); align-items: center; gap: 6px; font-size: 13px; white-space: nowrap }
+  canvas { display: block; width: 100%; height: 18px }
+  @media (max-width: 720px) { section { grid-template-columns: repeat(3, minmax(0, 1fr)) } }
+  @media (max-width: 460px) { section { grid-template-columns: repeat(2, minmax(0, 1fr)) } }
+  .online #status { color: light-dark(#247448, #8cdaa7) }
+  .locate { border: 0; background: none; width: 28px; height: 28px; padding: 0; color: #8a939d; border-radius: 50% }
+  .locate::before { content: ''; display: block; margin: auto; width: 12px; height: 12px; border-radius: 50%; background: currentColor }
+  .online .locate { color: #195480 }
+  .online #inputs .locate { color: color-mix(in srgb, #2196f3 calc(var(--level) * 100%), #195480) }
+  .locate:enabled:hover { color: #2196f3; outline: 1px solid #2196f3; outline-offset: 3px }
+  @keyframes rainbow { 0%,100% {color:#f00} 33.333% {color:#0f0} 66.667% {color:#00f} }
+  @keyframes locate { 0% {color:#2196f3} 50% {color:#252b30} }
+  @keyframes alert { 0% {color:red} 50% {color:#252b30} }
+  #outputs .active .locate { animation: rainbow 4320ms linear infinite }
+  .online article .locate.flashing, #outputs .active .locate.flashing { animation: locate 500ms steps(1) 2 }
+  #outputs article:has(strong:not([hidden])) .locate { animation: alert 200ms steps(1) infinite }
+  .online .switch { cursor: pointer }
+  .channel:focus-visible, .locate:focus-visible { outline: 2px solid #3888e8; outline-offset: -2px }
+  #inputs .active { background: light-dark(#d9ecff, #1f3340) }
+  #outputs .active { background: light-dark(#ddefd4, #33402a) }
+  strong { color: light-dark(#b02520, #ff9189); font-size: 12px }
+</style>
+<header>
+  <div class="connection">
+    <button id="connect">连接设备</button>
+    <span id="status" role="status">未连接</span>
+  </div>
+  <div class="brand">
+    <h1>RoboLink</h1>
+    <p class="tagline">硬件中间件，IO的测量与控制</p>
+  </div>
+</header>
+<main>
+  <section id="inputs" aria-labelledby="inputs-title"><h2 id="inputs-title">输入</h2></section>
+  <section id="outputs" aria-labelledby="outputs-title"><h2 id="outputs-title">输出</h2></section>
+</main>
+<footer>
+  <a class="github" href="https://github.com/jiesou/RoboLink">
+    <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.64 0 8.13c0 3.59 2.29 6.63 5.47 7.7.4.08.55-.18.55-.39 0-.19-.01-.83-.01-1.5-2.01.45-2.43-.87-2.43-.87-.36-.94-.88-1.19-.88-1.19-.72-.5.05-.49.05-.49.79.06 1.2.84 1.2.84.71 1.25 1.86.89 2.31.68.07-.53.28-.89.51-1.09-1.79-.21-3.67-.92-3.67-4.04 0-.89.31-1.62.82-2.19-.08-.2-.36-1.04.08-2.16 0 0 .67-.22 2.2.84A7.45 7.45 0 0 1 8 4.02c.68 0 1.36.09 2 .26 1.53-1.06 2.2-.84 2.2-.84.44 1.12.16 1.96.08 2.16.51.57.82 1.3.82 2.19 0 3.13-1.89 3.82-3.69 4.03.29.26.54.77.54 1.56 0 1.13-.01 2.04-.01 2.32 0 .21.15.47.55.39A8.14 8.14 0 0 0 16 8.13C16 3.64 12.42 0 8 0Z"/></svg>
+    <span>GitHub</span>
+  </a>
+</footer>
+<script>
+const connect = document.querySelector('#connect');
+const message = document.querySelector('#status');
+const channels = [];
+let change;
+
+function trace(parent, color, minRange = 0) {
+  const canvas = parent.appendChild(document.createElement('canvas'));
+  canvas.width = 300;
+  canvas.height = 60;
+  const ctx = canvas.getContext('2d');
+  const samples = [];
+  return value => {
+    ctx.clearRect(0, 0, 300, 60);
+    if (value == null) {
+      samples.length = 0;
+      return;
+    }
+    samples.push(value);
+    if (samples.length > 66) samples.shift();
+    const low = minRange ? Math.min(...samples) : 0;
+    const range = minRange ? Math.max(minRange, Math.max(...samples) - low) : 1;
+    ctx.beginPath();
+    samples.forEach((v, i) => {
+      const x = 300 - (samples.length - 1 - i) * 300 / 65;
+      if (!minRange && i) ctx.lineTo(x, 52 - 44 * samples[i - 1]);
+      ctx.lineTo(x, 52 - 44 * (v - low) / range);
+    });
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 4;
+    ctx.stroke();
+  };
+}
+
+function run(name, args) {
+  change = {name, args};
+  for (const button of document.querySelectorAll('main button')) button.disabled = true;
+}
+
+for (const ref of ['X0', 'X1', 'X2', 'X3', 'X4', 'Y0', 'Y1', 'Y2', 'Y3']) {
+  const output = ref.startsWith('Y');
+  const box = document.createElement('article');
+  box.id = ref;
+  const channel = document.createElement('div');
+  channel.className = output ? 'channel switch' : 'channel';
+  if (output) {
+    channel.role = 'button';
+    channel.tabIndex = 0;
+    channel.onkeydown = event => {
+      if ((event.key === 'Enter' || event.key === ' ') && channel.onclick) {
+        event.preventDefault();
+        channel.click();
+      }
+    };
+  }
+  channel.innerHTML = `<span class="card-head"><b>${ref}</b></span><span class="reading"><span class="state"></span></span>`;
+  const head = channel.firstChild;
+  const reading = channel.lastChild;
+  const state = reading.firstChild;
+  const voltage = document.createElement('span');
+  voltage.className = 'meter';
+  voltage.append(document.createTextNode(''));
+  const current = voltage.cloneNode(true);
+  const warning = document.createElement('strong');
+  warning.textContent = '过流';
+  let drawVoltage, drawCurrent, drawLevel;
+  if (output) {
+    drawVoltage = trace(voltage, '#3888e8', 50);
+    drawCurrent = trace(current, '#13a37f', 5);
+    reading.append(warning);
+    channel.append(voltage, current);
+  } else if (ref === 'X4') {
+    channel.append(voltage);
+    drawVoltage = trace(voltage, '#3888e8', 50);
+  } else {
+    drawLevel = trace(channel, '#3888e8');
+  }
+  const locate = document.createElement('button');
+  locate.className = 'locate';
+  locate.title = locate.ariaLabel = `指示 ${ref}`;
+  locate.onclick = event => {
+    event.stopPropagation();
+    run('indicate', {refs: [ref], duration_ms: 1000});
+  };
+  head.append(locate);
+  box.append(channel);
+  document.querySelector(output ? '#outputs' : '#inputs').append(box);
+  channels.push(snapshot => {
+    const item = (output ? snapshot?.outputs : snapshot?.inputs)?.find(i => i.ref === ref);
+    if (snapshot && (!item || (output && typeof item.on !== 'boolean'))) throw Error(`${ref} 状态异常`);
+    box.classList.toggle('active', !!(output ? item?.on : item?.is_high));
+    if (!item) locate.classList.remove('flashing');
+    else if (!output) locate.style.setProperty('--level', ref === 'X4' ? item.adc_value / 4095 : Number(item.is_high));
+    if (output) {
+      state.textContent = !item ? '—' : item.on ? 'ON' : 'OFF';
+      channel.onclick = item && (() => run('set_channel', {ref, on: !item.on}));
+      voltage.firstChild.data = item ? `${item.mv} mV` : '— mV';
+      current.firstChild.data = item ? `${item.ma} mA` : '— mA';
+      warning.hidden = !item?.overcurrent_warn;
+      drawVoltage(item?.mv);
+      drawCurrent(item?.ma);
+    } else if (ref === 'X4') {
+      state.textContent = item?.adc_value ?? '—';
+      voltage.firstChild.data = item ? `≈${item.mv_reference_only / 1000} V` : '— V';
+      drawVoltage(item?.mv_reference_only);
+    } else {
+      state.textContent = !item ? '—' : item.is_high ? 'HIGH' : 'LOW';
+      drawLevel(item && Number(item.is_high));
+    }
+  });
+}
+
+function show(snapshot) {
+  for (const update of channels) update(snapshot);
+  for (const button of document.querySelectorAll('main button')) button.disabled = !snapshot;
+  document.body.classList.toggle('online', !!snapshot);
+}
+show();
+if (!navigator.serial) {
+  connect.disabled = true;
+  message.textContent = '请用桌面版 Chrome 或 Edge 打开';
+}
+
+async function start() {
+  connect.disabled = true;
+  let port, reader, writer, timeout, stopping = false;
+  try {
+    const filters = [{usbVendorId: 0x0483, usbProductId: 0x5740}];
+    port = await navigator.serial.requestPort({filters});
+    await port.open({baudRate: 115200});
+    reader = port.readable.getReader();
+    writer = port.writable.getWriter();
+    const decoder = new TextDecoder();
+    let id = 0;
+    async function request(method, params, retry = !params || params.name === 'get_channels') {
+      const line = JSON.stringify({jsonrpc: '2.0', id: ++id, method, params});
+      timeout = setTimeout(() => reader.cancel().catch(() => {}), 2000);
+      await writer.write(new TextEncoder().encode(line + '\n'));
+      let response = '';
+      while (!response.includes('\n')) {
+        const {value, done} = await reader.read();
+        if (done) throw Error('串口已断开或响应超时');
+        response += decoder.decode(value, {stream: true});
+        if (response.length > 4096) throw Error('串口响应过长');
+      }
+      clearTimeout(timeout);
+      let reply;
+      try {
+        reply = JSON.parse(response);
+      } catch {
+        if (retry) return request(method, params, false);
+        throw Error('串口响应不完整，请重新连接并确认通道状态');
+      }
+      if (reply.id !== id || reply.error) throw Error(reply.error?.message || '响应编号不匹配');
+      if (reply.result.isError) throw Error(reply.result.content[0].text);
+      return reply.result;
+    }
+    message.textContent = '正在识别设备…';
+    const info = await request('server/discover');
+    if (info._meta?.['io.modelcontextprotocol/serverInfo']?.name !== 'RoboLink') throw Error('未识别为 RoboLink');
+    connect.textContent = '断开连接';
+    connect.disabled = false;
+    connect.onclick = () => {
+      stopping = true;
+      connect.disabled = true;
+      show();
+      reader.cancel().catch(() => {});
+    };
+    const call = (name, args) => request('tools/call', {name, arguments: args});
+    while (!stopping) {
+      if (change) {
+        if (change.name === 'indicate') {
+          const led = document.getElementById(change.args.refs[0]).querySelector('.locate');
+          led.classList.add('flashing');
+          led.onanimationend = () => led.classList.remove('flashing');
+        }
+        await call(change.name, change.args);
+        change = null;
+      }
+      if (stopping) break;
+      const result = await call('get_channels', {});
+      if (stopping) break;
+      if (change) continue;
+      show(JSON.parse(result.content[0].text));
+      message.textContent = '已连接';
+      await new Promise(resolve => setTimeout(resolve, 300));
+    }
+  } catch (error) {
+    message.textContent = stopping || error.name === 'NotFoundError' ? '未连接' : error.message;
+  } finally {
+    clearTimeout(timeout);
+    change = null;
+    show();
+    reader?.releaseLock();
+    writer?.releaseLock();
+    if (port) await port.close().catch(() => {});
+    if (stopping) message.textContent = '未连接';
+    connect.textContent = '连接设备';
+    connect.onclick = start;
+    connect.disabled = false;
+  }
+}
+connect.onclick = start;
+</script>
+</html>

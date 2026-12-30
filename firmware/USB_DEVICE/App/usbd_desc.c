@@ -71,6 +71,10 @@
 #define USBD_INTERFACE_STRING_FS     "CDC Interface"
 
 /* USER CODE BEGIN PRIVATE_DEFINES */
+#undef USBD_CONFIGURATION_STRING_FS
+#undef USBD_INTERFACE_STRING_FS
+#define USBD_CONFIGURATION_STRING_FS ROBOLINK_SLOGAN " | https://" ROBOLINK_SITE
+#define USBD_INTERFACE_STRING_FS "RoboLink MCP over USB CDC | 115200 | server/discover"
 
 /* USER CODE END PRIVATE_DEFINES */
 
@@ -391,4 +395,3 @@ static void IntToUnicode(uint32_t value, uint8_t * pbuf, uint8_t len)
 /**
   * @}
   */
-

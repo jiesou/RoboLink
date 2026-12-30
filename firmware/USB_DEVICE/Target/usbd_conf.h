@@ -35,6 +35,10 @@
 #include "stm32f1xx_hal.h"
 
 /* USER CODE BEGIN INCLUDE */
+/* ST exposes the BOS callback behind this switch. */
+#define USBD_LPM_ENABLED 1U
+#define ROBOLINK_SLOGAN "Middleware for devices/IO measurement & control"
+#define ROBOLINK_SITE "github.com/jiesou/RoboLink"
 
 /* USER CODE END INCLUDE */
 
@@ -172,4 +176,3 @@ void USBD_static_free(void *p);
 #endif
 
 #endif /* __USBD_CONF__H__ */
-

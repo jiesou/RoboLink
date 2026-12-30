@@ -369,7 +369,8 @@ static void send_discover(span_t id)
     write_head(&w, id);
     write_text(&w, "{\"supportedVersions\":[\"2026-07-28\"],"
                    "\"capabilities\":{\"tools\":{}},"
-                   "\"instructions\":\"RoboLink 板载通道控制\","
+                   "\"instructions\":\"" ROBOLINK_SLOGAN ". Read get_channels first. "
+                   "Only switch Y0-Y3 on user request. https://github.com/jiesou/RoboLink/tree/main/skills/control-device\","
                    "\"ttlMs\":0,\"cacheScope\":\"private\",\"resultType\":\"complete\",");
     write_text(&w, server_meta);
     write_text(&w, "}}\n");
