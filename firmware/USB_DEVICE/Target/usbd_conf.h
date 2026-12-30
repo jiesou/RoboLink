@@ -37,8 +37,8 @@
 /* USER CODE BEGIN INCLUDE */
 /* ST exposes the BOS callback behind this switch. */
 #define USBD_LPM_ENABLED 1U
-#define ROBOLINK_SLOGAN "Middleware for devices/IO measurement & control"
-#define ROBOLINK_SITE "github.com/jiesou/RoboLink"
+#define ROBOLINK_SLOGAN "USB I/O measurement & control middleware"
+#define ROBOLINK_SITE "jiesou.github.io/RoboLink/"
 
 /* USER CODE END INCLUDE */
 

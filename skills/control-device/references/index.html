@@ -4,39 +4,40 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>RoboLink</title>
 <style>
-  :root { color-scheme: light dark }
-  body { max-width: 880px; margin: 24px auto; padding: 0 16px; font: 14px system-ui; font-variant-numeric: tabular-nums }
-  header { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin: 18px 0 28px }
-  .connection { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px }
+  :root { color-scheme: light dark; font-size: clamp(1.25rem, 2.2vw, 1.75rem) }
+  body { max-width: 55rem; margin: 1.5rem auto; padding: 0 1rem; font: .875rem system-ui; font-variant-numeric: tabular-nums }
+  header { display: flex; align-items: flex-start; justify-content: space-between; gap: .75rem; margin: 0 0 1.75rem }
+  .connection { display: flex; align-items: center; flex-wrap: wrap; gap: .375rem .75rem }
   .brand { text-align: right }
-  h1 { margin: 0 0 3px; font-size: 20px }
-  .tagline { margin: 0; color: light-dark(#60646b, #aaa); font-size: 13px }
+  h1 { margin: 0 0 .2rem; font-size: 1.25rem }
+  .tagline { margin: 0; color: light-dark(#60646b, #aaa); font-size: .8125rem }
   #status { color: light-dark(#60646b, #aaa) }
-  #connect { padding: 5px 12px; border: 1px solid light-dark(#a4aab2, #767d87); border-radius: 6px; background: none; color: inherit; white-space: nowrap }
+  #connect { padding: .3125rem .75rem; border: 1px solid light-dark(#a4aab2, #767d87); border-radius: .375rem; background: none; color: inherit; white-space: nowrap }
   #connect:enabled { border-color: light-dark(#3888e8, #71adf6); color: light-dark(#2169a5, #a8d0ff); background: light-dark(#eef6ff, #1f3340) }
   .online #connect:enabled { border-color: light-dark(#c64b45, #d87570); color: light-dark(#b02520, #ff9189); background: light-dark(#fff4f2, #3b2424) }
-  footer { display: flex; justify-content: flex-end; margin-top: 28px }
-  .github { display: inline-flex; align-items: center; gap: 6px; color: inherit; font-size: 13px }
-  .github svg { width: 16px; height: 16px; fill: currentColor }
+  footer { display: flex; justify-content: flex-end; margin-top: 1.75rem }
+  .github { display: inline-flex; align-items: center; gap: .375rem; color: inherit; font-size: .8125rem }
+  .github svg { width: 1rem; height: 1rem; fill: currentColor }
   button, summary { cursor: pointer; font: inherit }
   button:disabled { cursor: default }
-  main { display: grid; gap: 20px }
-  section { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px }
-  h2 { grid-column: 1 / -1; margin: 0; font-size: 14px; font-weight: 600 }
-  article { position: relative; background: light-dark(#f1f2f4, #1c1c1c); border-radius: 7px }
-  .channel { display: grid; grid-template-rows: 20px 26px; grid-auto-rows: 18px; gap: 6px; box-sizing: border-box; width: 100%; height: 124px; background: none; border: 0; padding: 12px; text-align: left; color: inherit; border-radius: inherit }
-  .card-head, .reading { display: flex; align-items: center; justify-content: space-between; gap: 4px }
-  .state { font-size: 20px; font-weight: 600 }
-  .meter { display: grid; grid-template-columns: minmax(0, 1fr) clamp(24px, 30%, 44px); align-items: center; gap: 6px; font-size: 13px; white-space: nowrap }
-  canvas { display: block; width: 100%; height: 18px }
-  @media (max-width: 720px) { section { grid-template-columns: repeat(3, minmax(0, 1fr)) } }
-  @media (max-width: 460px) { section { grid-template-columns: repeat(2, minmax(0, 1fr)) } }
+  main { display: grid; gap: 1.25rem }
+  section { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: .75rem }
+  h2 { grid-column: 1 / -1; margin: 0; font-size: .875rem; font-weight: 600 }
+  article { position: relative; background: light-dark(#f1f2f4, #1c1c1c); border-radius: .4375rem }
+  .channel { display: grid; grid-template-rows: 1.25rem 1.625rem; grid-auto-rows: 1.125rem; gap: .375rem; box-sizing: border-box; width: 100%; height: 7.75rem; background: none; border: 0; padding: .75rem; text-align: left; color: inherit; border-radius: inherit }
+  .card-head, .reading { display: flex; align-items: center; justify-content: space-between; gap: .25rem }
+  .state { font-size: 1.25rem; font-weight: 600 }
+  .meter { display: grid; grid-template-columns: minmax(max-content, 1fr) minmax(0, 30%); align-items: center; gap: .375rem; font-size: .8125rem; white-space: nowrap }
+  canvas { display: block; width: 100%; height: 1.125rem }
+  @media (max-width: 1040px) { section { grid-template-columns: repeat(3, minmax(0, 1fr)) } }
+  @media (max-width: 620px) { section { grid-template-columns: repeat(2, minmax(0, 1fr)) } }
+  @media (max-width: 460px) { .connection { flex-direction: column; align-items: flex-start } }
   .online #status { color: light-dark(#247448, #8cdaa7) }
-  .locate { border: 0; background: none; width: 28px; height: 28px; padding: 0; color: #8a939d; border-radius: 50% }
-  .locate::before { content: ''; display: block; margin: auto; width: 12px; height: 12px; border-radius: 50%; background: currentColor }
+  .locate { border: 0; background: none; width: 1.75rem; height: 1.75rem; padding: 0; color: #8a939d; border-radius: 50% }
+  .locate::before { content: ''; display: block; margin: auto; width: .75rem; height: .75rem; border-radius: 50%; background: currentColor }
   .online .locate { color: #195480 }
   .online #inputs .locate { color: color-mix(in srgb, #2196f3 calc(var(--level) * 100%), #195480) }
-  .locate:enabled:hover { color: #2196f3; outline: 1px solid #2196f3; outline-offset: 3px }
+  .locate:enabled:hover { color: #2196f3; outline: 1px solid #2196f3; outline-offset: .2rem }
   @keyframes rainbow { 0%,100% {color:#f00} 33.333% {color:#0f0} 66.667% {color:#00f} }
   @keyframes locate { 0% {color:#2196f3} 50% {color:#252b30} }
   @keyframes alert { 0% {color:red} 50% {color:#252b30} }
@@ -47,7 +48,7 @@
   .channel:focus-visible, .locate:focus-visible { outline: 2px solid #3888e8; outline-offset: -2px }
   #inputs .active { background: light-dark(#d9ecff, #1f3340) }
   #outputs .active { background: light-dark(#ddefd4, #33402a) }
-  strong { color: light-dark(#b02520, #ff9189); font-size: 12px }
+  strong { color: light-dark(#b02520, #ff9189); font-size: .75rem }
 </style>
 <header>
   <div class="connection">

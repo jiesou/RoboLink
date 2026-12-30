@@ -16,8 +16,8 @@ jobs:
       - uses: actions/checkout@v6
       - run: |
           mkdir site
-          cp index.html site/
-          git ls-files -z 'skills/*.md' | xargs -0 cp --parents -t site/
+          cp .github/pages/index.html site/
+          git ls-files -z -- skills/ ':(exclude)skills/AGENTS.md' ':(exclude,glob)skills/**/__pycache__/**' | xargs -0 cp --parents -t site/
       - uses: actions/upload-pages-artifact@v4
         with:
           path: site

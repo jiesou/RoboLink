@@ -13,7 +13,7 @@ cat > "$CONFIG" <<'JSON'
   "mcpServers": {
     "robolink": {
       "command": "bash",
-      "args": ["-c", "socat STDIO OPEN:\"$(ls /dev/serial/by-id/usb-RoboLink_* | head -1)\",raw,echo=0,b115200"]
+      "args": ["-c", "socat STDIO OPEN:\"$(ls /dev/serial/by-id/usb-RoboLink_* | head -1)\",raw,echo=0"]
     }
   }
 }

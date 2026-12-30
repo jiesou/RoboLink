@@ -14,7 +14,7 @@ RoboLink 的 MCP 由板载固件用标准 C 直接实现，经 USB CDC 暴露为
 主机侧用 socat 做 stdio 与串口的字节桥，不写脚本：
 
 ```bash
-socat STDIO OPEN:/dev/serial/by-id/usb-RoboLink_*,raw,echo=0,b115200
+socat STDIO OPEN:/dev/serial/by-id/usb-RoboLink_*,raw,echo=0
 ```
 
 串口按 by-id 产品串定位，不写死 `ttyACM0`。DSH 的 MCP client 会先起临时进程探测 `server/discover`，固件要能承受反复打开和重连。MCP 使用时串口被占用，不同时开 monitor 或 upload。
